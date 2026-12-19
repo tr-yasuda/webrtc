@@ -24,6 +24,7 @@
               cargo
               rustfmt
               clippy
+              moon
             ];
           };
         }
