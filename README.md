@@ -1,1 +1,42 @@
 # tr-yasuda/webrtc
+
+## 開発環境
+
+x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flakes` を有効にした Nix を使います。
+リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy が使えます。
+
+```sh
+nix develop path:./nix
+```
+
+このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
+`nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。
+`path:./nix` を指定すると、Nix は Git を介さずに設定を読み込みます。
+
+JavaScript の依存関係は pnpm で管理します。開発シェルで各ツールのバージョンを確認できます。
+
+```sh
+node --version
+pnpm --version
+rustc --version
+cargo --version
+```
+
+### direnv で自動的に切り替える場合
+
+シェルで direnv のフックを有効にしている場合は、作業ディレクトリごとに
+`.envrc` と `nix/flake.nix` の内容を確認し、ルートで `direnv allow` を実行します。
+以降はディレクトリに入ると開発環境が有効になり、外に出ると元に戻ります。
+
+### ツールを更新する
+
+ツールの一覧は [nix/flake.nix](nix/flake.nix) で指定し、
+[nix/flake.lock](nix/flake.lock) で Nixpkgs のリビジョンを固定しています。
+ルートで次のコマンドを実行すると、同じ系列の Nixpkgs に含まれるツールをまとめて更新できます。
+
+```sh
+nix flake update nixpkgs --flake path:./nix
+nix flake check --all-systems path:./nix
+```
+
+開発シェルに入り直し、各ツールのバージョンと動作を確認してから `nix/flake.lock` をコミットします。
