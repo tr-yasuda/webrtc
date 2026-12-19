@@ -4,19 +4,29 @@
   outputs =
     { nixpkgs, ... }:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      systems = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
     in
     {
-      devShells.${system}.default = pkgs.mkShell {
-        packages = with pkgs; [
-          nodejs_26
-          pnpm
-          rustc
-          cargo
-          rustfmt
-          clippy
-        ];
-      };
+      devShells = nixpkgs.lib.genAttrs systems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              nodejs_26
+              pnpm
+              rustc
+              cargo
+              rustfmt
+              clippy
+            ];
+          };
+        }
+      );
     };
 }

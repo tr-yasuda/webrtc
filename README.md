@@ -2,7 +2,7 @@
 
 ## 開発環境
 
-x86_64 Linux で、`nix-command` と `flakes` を有効にした Nix を使います。
+x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flakes` を有効にした Nix を使います。
 リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy が使えます。
 
 ```sh
@@ -36,7 +36,7 @@ cargo --version
 
 ```sh
 nix flake update nixpkgs --flake path:./nix
-nix flake check path:./nix
+nix flake check --all-systems path:./nix
 ```
 
 開発シェルに入り直し、各ツールのバージョンと動作を確認してから `nix/flake.lock` をコミットします。
