@@ -1,0 +1,25 @@
+tasks:
+  fmt:
+    inputs: &sources ["Cargo.*", "crates/**/*", "fuzz/Cargo.*", "fuzz/fuzz_targets/**/*", "nix/flake.*"]
+    command: 'cargo fmt --all --check'
+  fmt-fuzz:
+    inputs: *sources
+    command: 'cargo fmt --manifest-path fuzz/Cargo.toml --check'
+  lint:
+    inputs: *sources
+    command: 'cargo clippy --locked --workspace --all-targets -- -D warnings'
+  test:
+    inputs: *sources
+    command: 'cargo nextest run --locked --workspace'
+  doctest:
+    inputs: *sources
+    command: 'cargo test --locked --workspace --doc'
+  check:
+    inputs: *sources
+    deps: ['fmt', 'fmt-fuzz', 'lint', 'test', 'doctest']
+  mutants:
+    inputs: *sources
+    command: 'cargo mutants --test-tool nextest'
+  fuzz:
+    inputs: *sources
+    script: 'nix develop path:./nix#fuzz --command cargo fuzz run binding -- -max_total_time=30'

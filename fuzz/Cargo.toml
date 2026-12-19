@@ -1,0 +1,21 @@
+[package]
+name = "stun-server-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+stun-server = { path = "../crates/stun-server" }
+
+[[bin]]
+name = "binding"
+path = "fuzz_targets/binding.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

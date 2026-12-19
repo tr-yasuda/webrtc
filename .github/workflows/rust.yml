@@ -1,0 +1,39 @@
+name: Rust
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - id: check
+        run: nix develop path:./nix --command moon run rust:check
+      - name: Test mutations on changed lines
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff HEAD^1 HEAD -- crates > "$RUNNER_TEMP/rust.diff"
+          if test -s "$RUNNER_TEMP/rust.diff"; then
+            nix develop path:./nix --command cargo mutants --test-tool nextest --in-diff "$RUNNER_TEMP/rust.diff"
+          fi
+      - name: Test all mutations
+        if: github.event_name != 'pull_request'
+        run: nix develop path:./nix --command moon run rust:mutants
+      - name: Fuzz Binding requests
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && github.event_name == 'pull_request' }}
+        run: nix develop path:./nix --command moon run rust:fuzz
+      - name: Extended fuzzing
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && github.event_name != 'pull_request' }}
+        run: nix develop path:./nix#fuzz --command cargo fuzz run binding -- -max_total_time=300

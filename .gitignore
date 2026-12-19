@@ -164,3 +164,8 @@ vite.config.ts.timestamp-*
 
 # Rust
 target/
+
+/fuzz/artifacts/
+/fuzz/corpus/
+/fuzz/coverage/
+/mutants.out*/
