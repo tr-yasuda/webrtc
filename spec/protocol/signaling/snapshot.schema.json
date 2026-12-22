@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "self",
+        "permissions",
+        "members",
+        "publications",
+        "subscriptions",
+        "placement",
+        "connections",
+        "routes"
+      ],
+      "properties": {
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+        "self": {"$ref": "../shared/member.schema.json#/$defs/MemberStatus"},
+        "permissions": {"$ref": "../shared/credentials.schema.json#/$defs/Permissions"},
+        "members": {"type": "array", "items": {"$ref": "../shared/identifiers.schema.json#/$defs/MemberId"}, "minItems": 0, "maxItems": 128},
+        "publications": {"type": "array", "items": {"$ref": "../shared/media.schema.json#/$defs/Publication"}, "minItems": 0, "maxItems": 512},
+        "subscriptions": {"type": "array", "items": {"$ref": "../shared/media.schema.json#/$defs/Subscription"}, "minItems": 0, "maxItems": 64},
+        "placement": {"enum": ["idle", "waiting", "preparing", "active"]},
+        "connections": {"type": "array", "items": {"$ref": "../shared/connection.schema.json#/$defs/Connection"}, "minItems": 0, "maxItems": 2},
+        "routes": {"type": "array", "items": {"$ref": "../shared/media.schema.json#/$defs/Route"}, "minItems": 0, "maxItems": 192}
+      }
+    },
+    "SessionSnapshotEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {"type": {"const": "event"}, "op": {"const": "session.snapshot"}, "body": {"$ref": "#/$defs/Snapshot"}}
+    }
+  }
+}

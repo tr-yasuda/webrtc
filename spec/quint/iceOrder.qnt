@@ -15,6 +15,4 @@ module iceOrder {
   pure def deliver(s: Stream): Stream =
     if (s.failed or not(s.ready) or not(s.messages.keys().contains(s.cursor))) s
     else { ...s, cursor: s.cursor + 1, applied: s.applied.union(Set(s.messages.get(s.cursor))) }
-  pure def acknowledge(saved: int, event: int, inspect: bool, durable: bool): int =
-    if (not(inspect) and durable and event == saved + 1) event else saved
 }

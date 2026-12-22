@@ -45,19 +45,12 @@ nix flake check --all-systems path:./nix
 
 開発シェルに入り直し、各ツールのバージョンと動作を確認してから `nix/flake.lock` をコミットします。
 
-## moon でタスクを管理する
+## 仕様を検査する
 
-moon でタスクの実行順序とキャッシュを管理します。開発シェルでリポジトリのルートから
-次のコマンドを実行すると、登録済みのプロジェクトとタスクを確認できます。
+リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。[moon](spec/moon.yml) が依存関係をインストールし、通信仕様、Quint、Lean の検査を実行します。
 
 ```sh
-moon query projects
-moon query tasks
+nix develop path:./nix -c moon run spec:check
 ```
 
-最初のプロジェクトとタスクを追加するまでは、結果がそれぞれ `"projects": []` と `"tasks": {}` なら正常です。
-
-[共通設定](.moon/tasks/all.yml)では、タスクのキャッシュを無効にしています。
-同じ入力から同じ結果を再現できるタスクには、結果に影響するファイルや環境変数を `inputs` に、
-復元する生成物があれば `outputs` に指定し、`options.cache: true` を設定します。
-ネットワークや外部サービスの状態に依存するタスクでは、キャッシュを無効のままにします。
+開発シェルでは `moon run spec:test` で型、通信仕様、Quint の固定テストと Lean のビルドを確認できます。状態探索と証明を個別に実行する方法は [検査手順](spec/verification.md) を参照してください。

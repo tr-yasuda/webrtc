@@ -1,0 +1,47 @@
+[
+  {
+    "name": "join",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "op": "session.join",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature"
+      }
+    }
+  },
+  {
+    "name": "cancel-uncertain-join",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "op": "session.join",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "cancel": true
+      }
+    }
+  },
+  {
+    "name": "join-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.join",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 0,
+        "revision": 1
+      }
+    }
+  }
+]

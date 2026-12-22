@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nonce", "audience"],
+      "properties": {
+        "nonce": {"type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]{43}$"},
+        "audience": {"type": "string", "minLength": 1, "maxLength": 2048}
+      }
+    },
+    "AuthSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["memberId", "generation", "revision"],
+      "properties": {
+        "memberId": {"$ref": "../shared/identifiers.schema.json#/$defs/MemberId"},
+        "generation": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "SessionChallengeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {
+        "type": {"const": "event"},
+        "op": {"const": "session.challenge"},
+        "body": {"$ref": "#/$defs/Challenge"}
+      }
+    },
+    "SessionReauthRequiredEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {
+        "type": {"const": "event"},
+        "op": {"const": "session.reauthRequired"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "generation", "reason"],
+          "properties": {
+            "memberId": {"$ref": "../shared/identifiers.schema.json#/$defs/MemberId"},
+            "generation": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+            "reason": {"const": "SIGNING_KEY_REVOKED"}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "SessionLeaveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.leave"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionLeaveResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.leave"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "../shared/member.schema.json#/$defs/EndedMember"},
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    }
+  }
+}

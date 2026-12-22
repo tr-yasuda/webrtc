@@ -1,0 +1,61 @@
+[
+  {
+    "name": "subscribe",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000031",
+      "op": "subscription.subscribe",
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "name": "subscribe-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "subscription.subscribe",
+      "requestId": "00000000-0000-4000-8000-000000000031",
+      "status": "ok",
+      "body": {
+        "subscriptionId": "00000000-0000-4000-8000-000000000006"
+      },
+      "revision": 12
+    }
+  },
+  {
+    "name": "received",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000036",
+      "op": "subscription.received",
+      "body": {
+        "subscriptionId": "00000000-0000-4000-8000-000000000006",
+        "routeId": "00000000-0000-4000-8000-000000000014",
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "mid": "0"
+      }
+    }
+  },
+  {
+    "name": "stale-route",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "subscription.received",
+      "requestId": "00000000-0000-4000-8000-000000000036",
+      "status": "error",
+      "error": {
+        "code": "STALE_ROUTE"
+      }
+    }
+  }
+]

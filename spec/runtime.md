@@ -36,7 +36,7 @@ SFU は比較に必要な割当連番と停止版を保持し、過去の指示�
 
 SFU は `POST /internal/v1/events` に割当と同じ識別子、`eventId, eventSeq, op, body` を送り、管理者が照合して記録するまで再送する。op は ICE の `candidate`、接続の `connected / failed`、経路の `flowing / paused / waiting`。候補には公開形式の本文、経路には routeId、失敗には原因を添える。eventSeq は起動 ID と接続 ID の組ごとに 1 から連番で割り当てる。古い起動 ID や接続世代の通知を現行に適用しない。
 
-通知の受理番号は [acknowledge](quint/iceOrder.qnt) で決める。初期値を 0 とし、適用結果と同じ取引で保存する。担当が交代しても最後に保存した番号の次から同じ ID と本文で再送する。
+通知の受理番号は [acknowledge](quint/eventAck.qnt) で決める。初期値を 0 とし、適用結果と同じ取引で保存する。担当が交代しても最後に保存した番号の次から同じ ID と本文で再送する。
 
 inspect で得た状態は応答の eventSeq より後の更新を上書きできない。欠落区間の照合に使い、inspect だけで ackSeq を進めない。特に ICE 候補は状態の上書きで復元できない。管理者は候補を [ordinal ごとの再送用](protocol/README.md)に保存してから ACK する。SFU は未確認の通知を接続の容量予算内で保持する。欠落分を復元できない場合は交渉を失敗させ、該当候補だけを取り消す。現接続が失われた場合は同じ参加で復旧する。
 

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CreateRoomRequest": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+    "Room": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenantId", "roomId"],
+      "properties": {"tenantId": {"$ref": "../shared/identifiers.schema.json#/$defs/TenantId"}, "roomId": {"$ref": "../shared/identifiers.schema.json#/$defs/RoomId"}}
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "IceCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connectionId", "negotiationId", "ordinal", "candidate"],
+      "properties": {
+        "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+        "negotiationId": {"$ref": "../shared/identifiers.schema.json#/$defs/NegotiationId"},
+        "ordinal": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+        "candidate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["candidate", "sdpMid", "usernameFragment"],
+          "properties": {
+            "candidate": {"type": "string", "minLength": 0, "maxLength": 2048},
+            "sdpMid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "usernameFragment": {"type": "string", "minLength": 1, "maxLength": 256}
+          }
+        }
+      }
+    },
+    "IceCandidateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "ice.candidate"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {"$ref": "#/$defs/IceCandidate"}
+      }
+    },
+    "IceCandidateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "ice.candidate"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "IceCandidateEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {"type": {"const": "event"}, "op": {"const": "ice.candidate"}, "body": {"$ref": "#/$defs/IceCandidate"}}
+    }
+  }
+}

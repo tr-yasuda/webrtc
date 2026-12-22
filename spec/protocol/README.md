@@ -46,7 +46,7 @@ URL は `wss:` とし、URL や subprotocol に接続許可を載せない。テ
 
 公開や購読の作成と、それを実際に流せる状態は区別する。公開または購読を最初に作成した Member の接続を割り当てる。初回の割当で容量不足の場合は `placement:"waiting"` とし、スケジューラーが再評価する。公開・購読がなくなった Member は新しい枠を割り当てず、残っている接続を回収する。[接続と復旧](../connection.md)
 
-Room と Member の上限、再送・停止の例外、SDP と binding のサイズ超過時の判定は [management](../quint/management.qnt) と [境界例](../quint/managementTests.qnt) を参照する。送信前に JSON エスケープ後の UTF-8 バイト数と、停止済みも含む m-section 数を数える。候補の取消や追加要求の失敗時は既存経路を維持する。
+Room と Member の上限、再送・停止の例外、SDP と binding のサイズ超過時の判定は [capacity](../quint/capacity.qnt) と [境界例](../quint/capacityTests.qnt) を参照する。送信前に JSON エスケープ後の UTF-8 バイト数と、停止済みも含む m-section 数を数える。候補の取消や追加要求の失敗時は既存経路を維持する。
 
 停止要求は SDK が端末で先に反映する。サーバーは停止の意図を記録し、適用した版のフェンスを送出元に確認するまで `pending` とする。認可を失った旧経路や送信キューを再使用できないことを確認した時点で成功を返す。`self.status:"ended"` のスナップショットでも、対象 Member の停止確定を確認できる。ネットワークに送出済みのパケットは後から到着しうる。取消した購読は SDK がレンダリングしない。`session.leave` の成功が分からなくなったときは、SDK は新しいメディアを一切準備せず、同じ Member と要求 ID の退出結果を照会する。`MEMBER_ENDED` は停止確定後にだけ返す。別経路での照会には管理 API を使える。
 
@@ -76,4 +76,4 @@ SDK の待機には一様乱数を使う。再接続と候補の期限には [de
 
 ## メッセージ例を検証する
 
-[examples.json](examples.json) の各要素は、検証する `$defs` の名前 `schema`、受理または拒否を表す `valid`、入力 `value` を持つ。JSON Schema 2020-12 の検証器へ [schema.json](schema.json) を登録し、各入力を `#/$defs/` と指定の名前から引けるスキーマで検証する。 `ClientMessage` と `ServerMessage` は方向による違いも検査する。例の署名、鍵、SDP は構造検査用のダミーである。実際の署名検証、SDP の受理、メッセージ順、枠と送出の確定は統合試験で検証する。
+[REST](rest)、[シグナリング](signaling)、[共通型](shared) では、操作や型ごとに `*.schema.json` と `*.examples.json` を対にする。検査例の各要素は、検証する `$defs` の名前 `schema`、受理または拒否を表す `valid`、入力 `value` を持つ。[registry.ts](registry.ts) が各ファイルを相対参照で解決できるように登録し、[schema.json](schema.json) を起点に各入力を `#/$defs/` と指定の名前から引けるスキーマで検証する。 `ClientMessage` と `ServerMessage` は方向による違いも検査する。例の署名、鍵、SDP は構造検査用のダミーである。実際の署名検証、SDP の受理、メッセージ順、枠と送出の確定は統合試験で検証する。

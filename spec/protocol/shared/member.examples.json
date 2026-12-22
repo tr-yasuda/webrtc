@@ -1,0 +1,13 @@
+[
+  {
+    "name": "leave-lookup",
+    "schema": "MemberStatus",
+    "valid": true,
+    "value": {
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "status": "ended",
+      "generation": 2,
+      "reason": "left"
+    }
+  }
+]

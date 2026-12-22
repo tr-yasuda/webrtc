@@ -1,24 +1,22 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readSnapshot } from "./migrationTrace.ts";
-import schema from "./schema.json" with { type: "json" };
+import { validate } from "./registry.ts";
+import snapshotSchema from "./signaling/snapshot.schema.json" with { type: "json" };
+import negotiation from "./signaling/negotiation.schema.json" with { type: "json" };
 
-export function checkMigration(
-  validate: (name: string, value: unknown, valid?: boolean) => void,
-  path: string,
-) {
-  const defs = schema.$defs;
+export function checkMigration(path: string) {
   const model = readSnapshot(path);
   const { bounds } = model;
-  const fields = defs.Snapshot.properties;
+  const fields = snapshotSchema.$defs.Snapshot.properties;
   assert.equal(fields.members.maxItems, bounds.members);
   assert.equal(fields.publications.maxItems, bounds.publications);
   assert.equal(fields.subscriptions.maxItems, bounds.subscriptions);
   assert.equal(fields.routes.maxItems, model.routes.length);
-  const request = defs.NegotiationOfferRequest.properties.body.properties;
+  const request = negotiation.$defs.NegotiationOfferRequest.properties.body.properties;
   assert.equal(request.bindings.maxItems, bounds.sections);
   assert.equal(request.sdp.maxLength, bounds.bytes);
-  assert.equal(defs.NegotiationOfferResult.properties.body.properties.sdp.maxLength, bounds.bytes);
+  assert.equal(negotiation.$defs.NegotiationOfferResult.properties.body.properties.sdp.maxLength, bounds.bytes);
 
   const connections = new Map<number, string>();
   function connection(key: number): string {

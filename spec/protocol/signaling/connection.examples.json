@@ -1,0 +1,32 @@
+[
+  {
+    "name": "recover",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000034",
+      "op": "connection.recover",
+      "body": {
+        "attemptId": "00000000-0000-4000-8000-000000000010",
+        "baseGeneration": 1
+      }
+    }
+  },
+  {
+    "name": "recover-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "connection.recover",
+      "requestId": "00000000-0000-4000-8000-000000000034",
+      "status": "ok",
+      "body": {
+        "attemptId": "00000000-0000-4000-8000-000000000010",
+        "connectionId": "00000000-0000-4000-8000-000000000008"
+      },
+      "revision": 14
+    }
+  }
+]

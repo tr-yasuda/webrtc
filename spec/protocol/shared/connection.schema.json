@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "IceServer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urls"],
+          "properties": {
+            "urls": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^stuns?:", "maxLength": 2048},
+              "minItems": 1,
+              "maxItems": 8
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urls", "username", "credential"],
+          "properties": {
+            "urls": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^turns?:", "maxLength": 2048},
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "username": {"type": "string", "minLength": 1, "maxLength": 512},
+            "credential": {"type": "string", "minLength": 1, "maxLength": 512}
+          }
+        }
+      ]
+    },
+    "Connection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "generation", "attemptId", "phase", "purpose"],
+          "properties": {
+            "connectionId": {"$ref": "identifiers.schema.json#/$defs/ConnectionId"},
+            "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "attemptId": {"$ref": "identifiers.schema.json#/$defs/AttemptId"},
+            "phase": {"const": "active"},
+            "purpose": {"enum": ["initial", "recovery", "migration"]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "generation", "attemptId", "phase", "purpose", "expiresAt", "iceServers"],
+          "properties": {
+            "connectionId": {"$ref": "identifiers.schema.json#/$defs/ConnectionId"},
+            "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "attemptId": {"$ref": "identifiers.schema.json#/$defs/AttemptId"},
+            "phase": {"const": "preparing"},
+            "purpose": {"enum": ["initial", "recovery", "migration"]},
+            "expiresAt": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "iceServers": {"type": "array", "items": {"$ref": "#/$defs/IceServer"}, "minItems": 0, "maxItems": 8}
+          }
+        }
+      ]
+    }
+  }
+}

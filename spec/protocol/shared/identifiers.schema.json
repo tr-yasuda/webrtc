@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "minLength": 36,
+      "maxLength": 36
+    },
+    "AttemptId": {"$ref": "#/$defs/Id"},
+    "ConnectionId": {"$ref": "#/$defs/Id"},
+    "MemberId": {"$ref": "#/$defs/Id"},
+    "NegotiationId": {"$ref": "#/$defs/Id"},
+    "PublicationId": {"$ref": "#/$defs/Id"},
+    "RequestId": {"$ref": "#/$defs/Id"},
+    "RoomId": {"$ref": "#/$defs/Id"},
+    "RouteId": {"$ref": "#/$defs/Id"},
+    "SubscriptionId": {"$ref": "#/$defs/Id"},
+    "TenantId": {"$ref": "#/$defs/Id"},
+    "Counter": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+  }
+}

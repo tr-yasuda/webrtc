@@ -3,13 +3,12 @@
 次のコマンドをリポジトリのルートで実行する。
 
 ```sh
-nix develop path:./nix
-cd spec
-pnpm install --frozen-lockfile --ignore-scripts
-bash check.sh
+nix develop path:./nix -c moon run spec:check
 ```
 
-[check.sh](check.sh) は TypeScript の型と [JSON Schema の定義・受理・拒否例](protocol/check.ts) を検査する。[Quint の並行移行モデル](quint/migrationSnapshot.qnt) が出力した経路と binding を使い、[TypeScript](protocol/migration.ts) が Schema の上限と JSON の UTF-8 バイト数を検査する。続いて Lean の抽象モデルをビルドし、Quint のシナリオ、Veil による状態探索と時間に関する性質の検査、Quint の遷移を直接使う Lean の証明を実行する。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
+[spec:protocol](moon.yml) は TypeScript の型と [JSON Schema の定義・受理・拒否例](protocol/check.ts) を検査する。[Quint の並行移行モデル](quint/migrationSnapshot.qnt) が出力した経路と binding を使い、[TypeScript](protocol/migration.ts) が Schema の上限と JSON の UTF-8 バイト数を検査する。
+
+開発シェルで `moon run spec:test` を実行すると、通信仕様、Lean のビルド、Quint の固定テストを並行して検査する。`spec:check` はその後に状態探索（`spec:models`）と証明（`spec:proofs`）を順に実行する。Veil の作業領域を共有するため、両タスクを手動で並行実行しない。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
 
 各モデルで `No violation found`、各証明で `Every proof checks` が出て最後まで成功したことを確認する。途中終了した場合は、最初のエラーと、反例があれば初期状態からの操作列を調べる。シナリオは固定した操作列なので、各列を一度ずつ実行する。
 
@@ -27,7 +26,7 @@ bash check.sh
 
 ## 競合と障害の検査範囲
 
-Linux x86_64、Lean 4.35.0、Quint 0.35.0 で固定シナリオと境界テストを実行する。[check.sh](check.sh) は `scenarios.qnt` と `*Tests.qnt` をすべて実行する。以下は Veil で状態探索したモデルに限る。時間や探索深さの打ち切りは指定していない。
+Linux x86_64、Lean 4.35.0、Quint 0.35.0 で固定シナリオと境界テストを実行する。`spec:scenarios` は `*Tests.qnt` をすべて実行する。以下は Veil で状態探索したモデルに限る。時間や探索深さの打ち切りは指定していない。
 
 | モデル | 状態数 | 検査内容 |
 |---|---:|---|
@@ -47,7 +46,7 @@ Linux x86_64、Lean 4.35.0、Quint 0.35.0 で固定シナリオと境界テス�
 
 退避完了には、移行先に全員分の容量があり、追加の障害・期限切れ・購読変更がなく、継続して可能な移行処理がいつか実行されると仮定する。復旧中の不要な枠の回収には、時間が進み、回収処理が実行されることが必要になる。管理者交代モデルでは更新が途絶え、解放の証拠が最終的に得られ、後任がいずれ引き継ぎ、期限と所有者の記録が障害後も残ると仮定する。`sfu` は退避元の計画移行だけを扱い、回収通知は所有者照合済みの一意なものと仮定する。`reconnect` の activate は期限内の初回適用と確定を一段階にまとめ、sweep は回収証拠を受け取った処理を表す。`keys` は初回適用と結果記録を分離し、同一鍵での grant 再発行は扱わない。`egress` は許可検査とソケット提出を不可分と仮定する。初回の成功応答と実際の I/O は[境界での回帰試験](acceptance.md)で確認する。[復旧期限](quint/recoveryWindow.qnt) はミリ秒を使う。その他の有限モデルの刻みは製品の秒数を指定しない。
 
-[配信](quint/scenarios.qnt)、[遅延通知](quint/replayTests.qnt)、[再接続](quint/reconnectTests.qnt)、[枠の再利用](quint/ownershipTests.qnt)に、実際に通る操作列を置いている。検査用のコピーで、準備中の枠を数えない、復旧時にマイクを強制的に有効にする、解放時に割当世代を照合しない、という変更を一つずつ入れると、それぞれのシナリオが失敗することも確認した。
+[配信](quint/pubsubTests.qnt)、[遅延通知](quint/replayTests.qnt)、[再接続](quint/reconnectTests.qnt)、[枠の再利用](quint/ownershipTests.qnt)に、実際に通る操作列を置いている。検査用のコピーで、準備中の枠を数えない、復旧時にマイクを強制的に有効にする、解放時に割当世代を照合しない、という変更を一つずつ入れると、それぞれのシナリオが失敗することも確認した。
 
 ## 検査結果を適用できる境界
 

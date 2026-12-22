@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "PublicationPublishRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.publish"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "source", "muted"],
+              "properties": {"kind": {"const": "audio"}, "source": {"const": "microphone"}, "muted": {"type": "boolean"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "source", "muted"],
+              "properties": {
+                "kind": {"const": "video"},
+                "source": {"enum": ["camera", "screen"]},
+                "muted": {"type": "boolean"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PublicationSetMutedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.setMuted"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "muted"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}, "muted": {"type": "boolean"}}
+        }
+      }
+    },
+    "PublicationUnpublishRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.unpublish"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}}
+        }
+      }
+    },
+    "PublicationPublishResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.publish"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "PublicationSetMutedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.setMuted"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "muted"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}, "muted": {"type": "boolean"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "PublicationUnpublishResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.unpublish"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    }
+  }
+}

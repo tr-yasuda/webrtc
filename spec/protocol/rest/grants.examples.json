@@ -1,0 +1,83 @@
+[
+  {
+    "name": "join-grant-request",
+    "schema": "CreateGrantRequest",
+    "valid": true,
+    "value": {
+      "purpose": "join",
+      "subject": "test-subject",
+      "permissions": {
+        "publish": true,
+        "subscribe": true
+      },
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      }
+    }
+  },
+  {
+    "name": "resume-result-lookup-grant-request",
+    "schema": "CreateGrantRequest",
+    "valid": true,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "generation": 1,
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      },
+      "subject": "test-subject"
+    }
+  },
+  {
+    "name": "grant-created-shape",
+    "schema": "Grant",
+    "valid": true,
+    "value": {
+      "token": "toy.header.signature",
+      "expiresAt": 1800000060,
+      "signalUrl": "wss://example.invalid/v1/signal"
+    }
+  },
+  {
+    "name": "resume-lookup-generation-required",
+    "schema": "CreateGrantRequest",
+    "valid": false,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      },
+      "subject": "test-subject"
+    }
+  },
+  {
+    "name": "resume-without-authenticated-subject",
+    "schema": "CreateGrantRequest",
+    "valid": false,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "generation": 1,
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      }
+    }
+  }
+]

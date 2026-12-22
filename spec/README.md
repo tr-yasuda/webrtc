@@ -4,7 +4,7 @@
 
 ## 仕様を変更する場所
 
-振る舞いは [Quint](quint)、通信する値の形は [JSON Schema](protocol/schema.json)、証明は [Lean](Sfu) と [Quint から生成した遷移に対する証明](proofs) で管理する。変更したら [check.sh](check.sh) で検査する。
+振る舞いは [Quint](quint)、通信する値の形は [JSON Schema](protocol/schema.json)、証明は [Lean](Sfu) と [Quint から生成した遷移に対する証明](proofs) で管理する。変更したら [moon run spec:check](verification.md) で検査する。
 
 | 対象 | 実行できる仕様 | インターフェースと実装上の注意 |
 |---|---|---|
@@ -33,7 +33,7 @@
 
 Room の識別子に Tenant を含める。Member は参加ごとに識別する。Publication は公開元の Member と公開 ID、Subscription は Publication と購読者の組で識別する。再接続と計画移行ではこれらの ID を維持する。新しい参加と再公開には新しい ID を発行する。
 
-公開と購読の操作例は [scenarios.qnt](quint/scenarios.qnt) で実行できる。
+公開と購読の操作例は [pubsubTests.qnt](quint/pubsubTests.qnt) で実行できる。
 
 自分のカメラのプレビューには端末内の映像を使う。自分の音声を遅れて再生しないよう、同じ Member による自己購読は拒否する。自分の映像が見えていても、相手が受信できたことにはならない。
 

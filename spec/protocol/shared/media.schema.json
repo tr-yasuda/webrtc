@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Publication": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "memberId", "muted", "mediaStatus", "kind", "source"],
+          "properties": {
+            "publicationId": {"$ref": "identifiers.schema.json#/$defs/PublicationId"},
+            "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+            "muted": {"type": "boolean"},
+            "mediaStatus": {"enum": ["waiting", "flowing"]},
+            "kind": {"const": "audio"},
+            "source": {"const": "microphone"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "memberId", "muted", "mediaStatus", "kind", "source"],
+          "properties": {
+            "publicationId": {"$ref": "identifiers.schema.json#/$defs/PublicationId"},
+            "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+            "muted": {"type": "boolean"},
+            "mediaStatus": {"enum": ["waiting", "flowing"]},
+            "kind": {"const": "video"},
+            "source": {"enum": ["camera", "screen"]}
+          }
+        }
+      ]
+    },
+    "Subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subscriptionId", "publicationId"],
+      "properties": {
+        "subscriptionId": {"$ref": "identifiers.schema.json#/$defs/SubscriptionId"},
+        "publicationId": {"$ref": "identifiers.schema.json#/$defs/PublicationId"}
+      }
+    },
+    "Route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routeId", "subscriptionId", "publisherConnectionId", "subscriberConnectionId", "phase", "mediaStatus"],
+      "properties": {
+        "routeId": {"$ref": "identifiers.schema.json#/$defs/RouteId"},
+        "subscriptionId": {"$ref": "identifiers.schema.json#/$defs/SubscriptionId"},
+        "publisherConnectionId": {"$ref": "identifiers.schema.json#/$defs/ConnectionId"},
+        "subscriberConnectionId": {"$ref": "identifiers.schema.json#/$defs/ConnectionId"},
+        "phase": {"enum": ["active", "preparing"]},
+        "mediaStatus": {"enum": ["waiting", "flowing", "paused"]}
+      }
+    }
+  }
+}

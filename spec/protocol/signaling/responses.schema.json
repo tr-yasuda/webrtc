@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "PendingResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "retryAfterMs"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {
+          "enum": [
+            "session.join",
+            "session.ready",
+            "session.leave",
+            "publication.publish",
+            "publication.setMuted",
+            "publication.unpublish",
+            "subscription.subscribe",
+            "subscription.unsubscribe",
+            "connection.recover",
+            "connection.failed",
+            "negotiation.offer",
+            "connection.ready",
+            "subscription.received"
+          ]
+        },
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "pending"},
+        "retryAfterMs": {"type": "integer", "minimum": 0, "maximum": 30000}
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "error"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {
+          "enum": [
+            "session.join",
+            "session.resume",
+            "session.sync",
+            "session.ready",
+            "session.leave",
+            "publication.publish",
+            "publication.setMuted",
+            "publication.unpublish",
+            "subscription.subscribe",
+            "subscription.unsubscribe",
+            "connection.recover",
+            "connection.failed",
+            "negotiation.offer",
+            "ice.candidate",
+            "connection.ready",
+            "subscription.received"
+          ]
+        },
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "error"},
+        "error": {"$ref": "../shared/errors.schema.json#/$defs/Error"}
+      }
+    }
+  }
+}
