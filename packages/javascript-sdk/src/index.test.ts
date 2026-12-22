@@ -156,3 +156,25 @@ test("a backward wall clock adjustment does not extend the join retry window", a
     vi.useRealTimers();
   }
 });
+
+test("canceling a concurrent caller leaves the original join in progress", async () => {
+  const grant = Promise.withResolvers<never>();
+  const getGrant = vi.fn(() => grant.promise);
+  const client = createClient({ signalUrl, audience: "test", getGrant });
+  const id = crypto.randomUUID();
+  const controller = new AbortController();
+  const original = client.join(id);
+  await vi.waitFor(() => expect(getGrant).toHaveBeenCalledOnce());
+  const aborted = client.join(id, { signal: AbortSignal.abort() });
+  const waiting = client.join(id, { signal: controller.signal });
+  controller.abort();
+  grant.reject(new SfuError("REAUTH_REQUIRED"));
+  const results = await Promise.allSettled([original, aborted, waiting]);
+  expect(results).toMatchObject(
+    ["REAUTH_REQUIRED", "ABORTED", "ABORTED"].map((code) => ({
+      status: "rejected",
+      reason: { code },
+    })),
+  );
+  expect(getGrant).toHaveBeenCalledTimes(1);
+});

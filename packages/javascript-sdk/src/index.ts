@@ -37,15 +37,29 @@ export interface Client {
   join(roomId: string, options?: { signal?: AbortSignal }): Promise<RoomHandle>;
 }
 
+async function waitForShared<T>(operation: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return operation;
+  if (signal.aborted) throw new SfuError("ABORTED");
+  const canceled = Promise.withResolvers<never>();
+  const abort = () => canceled.reject(new SfuError("ABORTED"));
+  signal.addEventListener("abort", abort);
+  try {
+    return await Promise.race([operation, canceled.promise]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
 export function createClient(options: Options): Client {
   const rooms = new Map<string, Promise<RoomHandle>>();
   return {
     async join(roomId, { signal } = {}) {
       const existing = rooms.get(roomId);
       if (existing) {
-        const room = await existing;
+        const room = await waitForShared(existing, signal);
+        if (signal?.aborted) throw new SfuError("ABORTED");
         if (room.getState().status !== "leaving" && room.getState().status !== "ended") return room;
-        await room.leave();
+        await waitForShared(room.leave(), signal);
         return this.join(roomId, { signal });
       }
       const attempt = new JoinAttempt(options, roomId);
