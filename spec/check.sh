@@ -5,12 +5,8 @@ export QUINT_HOME="$PWD/.cache/.quint"
 
 node protocol/check.mjs
 lake build
-suites=(
-  scenarios replayTests reconnectTests ownershipTests authorityTests
-  playbackTests egressTests keysTests keyCacheTests signalingTests
-)
-for suite in "${suites[@]}"; do
-  pnpm exec quint test "quint/$suite.qnt" --main="$suite" --backend=typescript --max-samples=1
+for suite in quint/scenarios.qnt quint/*Tests.qnt; do
+  pnpm exec quint test "$suite" --backend=typescript --max-samples=1
 done
 
 verify() {
@@ -25,6 +21,8 @@ verify reconnect --temporal=reclaimed
 verify ownership --temporal=released
 verify authority
 verify signaling
+verify recoveryWindow
+verify joinOutcome
 verify playback
 verify egress
 verify keys

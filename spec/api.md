@@ -32,6 +32,8 @@ REST 本文の型は [JSON Schema](protocol/schema.json) の `$defs` にある `
 
 ## SDK の入口
 
+[入室・入力トラック・購読・停止の判定](quint/clientCommands.qnt) と [再送時のテスト](quint/clientCommandsTests.qnt) を SDK の操作に対応させる。
+
 アプリは `createClient({signalUrl,audience,getGrant})` に、PaaS 環境の WSS URL と audience、自分のアプリサーバーから許可をもらう非同期関数を渡す。SDK は許可の URL と設定した URL の一致を確認する。許可を取り直すときも同じ関数を使う。
 
 ```ts
@@ -84,7 +86,7 @@ interface RoomHandle {
 
 ## 受信と復旧を表示する
 
-`RoomState` は SDK が保持する不変の値で、参照を受け取った後も各状態値の内容は変わらない。`getState()` は最新の値を返す。`watchState` は登録時に一度、以後状態が変化するたびに一度通知する。各 Room の通知は直列化し、リスナーに渡した状態は通知内の `getState()` と一致する。返された関数を呼ぶと以後の通知を停止する。他のリスナーは継続する。
+[clientState](quint/clientState.qnt) が表示状態と通知先を決める。[joinOutcome](quint/joinOutcome.qnt) は入室の応答消失と取消の前後関係を扱う。`RoomState` は不変の値で、Room ごとに通知を直列化する。通知中の `getState()` はリスナーが受け取った状態を返す。
 
 | `RoomState` の項目 | 意味 |
 |---|---|

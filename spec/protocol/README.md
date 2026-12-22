@@ -46,7 +46,7 @@ URL は `wss:` とし、URL や subprotocol に接続許可を載せない。テ
 
 公開や購読の作成と、それを実際に流せる状態は区別する。公開または購読を最初に作成した Member の接続を割り当てる。初回の割当で容量不足の場合は `placement:"waiting"` とし、スケジューラーが再評価する。公開・購読がなくなった Member は新しい枠を割り当てず、残っている接続を回収する。[接続と復旧](../connection.md)
 
-v1 では Room あたり有効な Member は 128、Publication は 512、Member あたり Publication は 4、Subscription は 64 を上限とする。上限を超える新規操作は `RESOURCE_LIMIT` となる。有効な購読の再送や既存の停止をこの理由で拒否しない。offer と answer は SDP、bindings、JSON のエスケープを含む UTF-8 の送信サイズを先に検査する。1 MiB を超える場合は送信せず、移行候補なら候補だけを取り消し、追加操作なら `RESOURCE_LIMIT` とする。既存経路を維持する。PeerConnection あたりの m-section は停止済みも含め 256 までとする。追加に必要なら計画移行と同じ手順で別 PC に移し、既存の媒体を維持する。移行先の枠が不足する場合は追加を要求した公開または購読だけを `RESOURCE_LIMIT` とし、既存の経路を維持する。
+Room と Member の上限、再送・停止の例外、SDP と binding のサイズ超過時の判定は [management](../quint/management.qnt) と [境界例](../quint/managementTests.qnt) を参照する。送信前に JSON エスケープ後の UTF-8 バイト数と、停止済みも含む m-section 数を数える。候補の取消や追加要求の失敗時は既存経路を維持する。
 
 停止要求は SDK が端末で先に反映する。サーバーは停止の意図を記録し、適用した版のフェンスを送出元に確認するまで `pending` とする。認可を失った旧経路や送信キューを再使用できないことを確認した時点で成功を返す。`self.status:"ended"` のスナップショットでも、対象 Member の停止確定を確認できる。ネットワークに送出済みのパケットは後から到着しうる。取消した購読は SDK がレンダリングしない。`session.leave` の成功が分からなくなったときは、SDK は新しいメディアを一切準備せず、同じ Member と要求 ID の退出結果を照会する。`MEMBER_ENDED` は停止確定後にだけ返す。別経路での照会には管理 API を使える。
 
@@ -70,20 +70,9 @@ ICE 候補は対応する SDP を先に適用してから処理する。応答�
 
 ## 失敗の識別と再試行
 
-| `code` | SDK の処理 |
-|---|---|
-| `GRANT_EXPIRED` | 同じ本人・提示鍵で新しい許可を要求する。期限切れの復旧候補が破棄された場合は、新しい `attemptId` で復旧する。 |
-| `GRANT_REVOKED` | 失効した署名鍵の許可で新規認証が拒否された場合や `session.reauthRequired` を受けた場合は、新しい許可の取得を試す。Member 自体が終了した場合は復旧を止める。退出の確定を待つ SDK は、`retryAfterMs` が指定された終了処理中の拒否から結果照会だけを再試行する。 |
-| `GRANT_INVALID`、`PROOF_INVALID`、`UNAUTHENTICATED` | 現ソケットを閉じ、失敗を表に出す。別の許可で再試行するのはアプリが入力を更新した場合に限る。 |
-| `AUTH_UNAVAILABLE`、`INTERNAL_UNAVAILABLE`、`CAPACITY_EXHAUSTED` | `retryAfterMs` を尊重する。元の要求が受理されたか分からない場合は同じ ID と本文を使う。新たに試行を開始すると明示された場合は別 ID を使う。 |
-| `CANDIDATE_CONFLICT` | `session.sync` で採用状態と候補を照合し、同じ Member の有効な候補を優先する。 |
-| `STALE_GENERATION`、`STALE_ROUTE` | `session.sync`、世代が変わっていれば必要に応じて `session.resume` を使う。現在の状態を読み、対象リソースがまだ必要な場合だけ新しい要求を作る。 |
-| `CONNECTION_EXPIRED`、`INVALID_NEGOTIATION`、`INVALID_ICE_CANDIDATE` | 対象接続の交渉を止め、`connection.failed` と最新状態で対象を照合する。旧接続がまだ有効なら維持する。 |
-| `UNSUPPORTED_MEDIA` | 対象公開・購読を失敗として伝える。対応できる入力ならアプリは新しい公開を作れる。 |
-| `MEMBER_ENDED` | 対象 RoomHandle を終了し、自動参加を止める。既に退出処理中なら停止確認として扱う。 |
-| `FORBIDDEN`、`NOT_FOUND`、`SELF_SUBSCRIBE`、`BAD_REQUEST`、`IDEMPOTENCY_CONFLICT`、`RESOURCE_LIMIT` | 入力と権限の変更が必要。`RESOURCE_LIMIT` に `retryAfterMs` がある場合だけ時間を置いて再送できる。 |
+SDK のエラーごとの処理は [retry.decide](../quint/retry.qnt)、待機と再送の境界は [retryTests](../quint/retryTests.qnt) で確認できる。応答を失った要求では ID と本文を保つ。新規試行と確定したときだけ `newAttempt` を立てる。`syncIntent` では最新の状態を読み、世代が変わっていれば復旧し、対象がまだ必要な場合だけ新しい要求を作る。`syncCandidate` では同じ Member の有効な候補を優先する。
 
-`pending`、通信断、再試行可能エラーの待機はキャンセル可能とする。既定の再試行は 250 ms から倍増し、10 秒を上限とする。各間隔にはその 0.5 倍から 1 倍の一様な揺らぎを加え、`retryAfterMs` があればそれより短くしない。接続が安定したら間隔を初期値に戻す。アプリ側の応答待ちを 10 秒超えたら SDK は同じ要求を照会できる。10 秒の経過で処理の失敗を確定しない。復旧は `resumeUntil`、候補準備は `expiresAt` に達したら、それぞれ対象の再試行を打ち切る。端末の時刻がサーバーとずれる場合はサーバーの確定結果を優先する。復旧猶予の初期値は通信消失の検出から 60 秒、候補の準備期限の初期値は確保から 15 秒とする。復旧での採用には別途 resume grant の期限も適用する。
+SDK の待機には一様乱数を使う。再接続と候補の期限には [deadlines](../quint/deadlines.qnt) を使い、端末とサーバーの時計がずれた場合はサーバーの確定結果を優先する。
 
 ## メッセージ例を検証する
 

@@ -2,12 +2,19 @@
 
 参加者は、Wi-Fi が切れたり配信サーバーが交換されたりしても、同じ通話に戻れる。再接続のたびにルームへ入り直したり、視聴相手を選び直したりする必要はない。本人が止めた配信や、主催者が取り消した権限は復活させない。
 
-## v1 の仕様を読む順序
+## 仕様を変更する場所
 
-1. アプリ開発者は [管理 API と TypeScript SDK](api.md) で入室、公開・購読、停止の結果を確認する。
-2. SDK とサーバーは [シグナリング](protocol/README.md)、[メッセージの型](protocol/schema.json)、[接続と復旧](connection.md)、[認証と鍵更新](auth.md) を共有する。
-3. Rust 側の担当は [実装境界](runtime.md)、[Room の確定と障害復旧](control.md)、[メディア転送](media.md)、[標準の要求](standards.md) を参照する。
-4. [形式検査の範囲](verification.md) と [実装の受け入れ条件](acceptance.md) で、確認済みの性質と実装後の合否を照合する。
+振る舞いは [Quint](quint)、通信する値の形は [JSON Schema](protocol/schema.json)、証明は [Lean](Sfu) と [Quint から生成した遷移に対する証明](proofs) で管理する。変更したら [check.sh](check.sh) で検査する。
+
+| 対象 | 実行できる仕様 | インターフェースと実装上の注意 |
+|---|---|---|
+| Room と参加 | [管理 API](quint/management.qnt)、[入室の取消](quint/joinOutcome.qnt)、[公開と購読](quint/pubsub.qnt) | [REST と SDK](api.md) |
+| 認証 | [本人確認](quint/credential.qnt)、[鍵取得](quint/keyFetch.qnt)、[失効](quint/keys.qnt) | [鍵・トークン形式](auth.md) |
+| 復旧 | [再試行](quint/retry.qnt)、[復旧期限](quint/recoveryWindow.qnt)、[再接続](quint/reconnect.qnt)、[SDK の表示](quint/clientState.qnt) | [WSS](protocol/README.md)、[復旧の計測](connection.md) |
+| 配置と回収 | [配置](quint/placementPolicy.qnt)、[所有権](quint/ownership.qnt)、[送出停止](quint/egress.qnt) | [プロセス境界](runtime.md)、[永続化](control.md) |
+| 配信 | [ICE](quint/iceOrder.qnt)、[受信確認](quint/transport.qnt)、[帯域](quint/bandwidth.qnt)、[中継](quint/relayPacket.qnt) | [メディア形式](media.md)、[標準の要求](standards.md) |
+
+[形式検査の範囲](verification.md) と [実装の受け入れ条件](acceptance.md) に、検証の前提と実機で確かめる項目を示す。
 
 ## 通話中に何が起きるか
 
@@ -26,15 +33,7 @@
 
 Room の識別子に Tenant を含める。Member は参加ごとに識別する。Publication は公開元の Member と公開 ID、Subscription は Publication と購読者の組で識別する。再接続と計画移行ではこれらの ID を維持する。新しい参加と再公開には新しい ID を発行する。
 
-| 操作 | 成立条件と結果 |
-|---|---|
-| CreateRoom | Tenant 内に Room を作る。同じ作成要求を再送しても既存の参加状態は変わらない。 |
-| Join | 許可を受けて既存の Room に参加する。入室だけではカメラやマイクを送信しない。 |
-| Publish | 参加中の Member が選んだトラックを公開する。 |
-| Subscribe | 同じ Room の別の Member が公開中のトラックを購読する。同じ購読の再送は一つにまとめる。 |
-| Unsubscribe | 指定した購読を解除する。他の購読者の受信は継続する。 |
-| Unpublish | 指定した公開と、その公開に対する全購読を終了する。 |
-| Leave | 本人の公開と購読、本人の公開に対する他の Member の購読を解除する。 |
+公開と購読の操作例は [scenarios.qnt](quint/scenarios.qnt) で実行できる。
 
 自分のカメラのプレビューには端末内の映像を使う。自分の音声を遅れて再生しないよう、同じ Member による自己購読は拒否する。自分の映像が見えていても、相手が受信できたことにはならない。
 
@@ -42,15 +41,6 @@ Room の識別子に Tenant を含める。Member は参加ごとに識別する
 
 ## 配信とサーバー交換
 
-Room は参加と権限の単位とし、SFU は Member のメディア接続ごとに選ぶ。作成・入室だけでは接続枠を確保しない。公開か購読が残っている間は接続を維持する。購読者がいない場合も公開元の接続は維持する。ミュート中は転送を休止する。
-
-別の SFU に同じ品質のトラックを送るときは、Publication と宛先 SFU の組ごとに一つの中継を共有する。最後の購読者がいなくなった宛先への中継は終了する。
-
-運用者が退避を開始すると、対象の SFU は新規割当を止める。制御側と SDK は次の条件で、参加者が退室するのを待たずに接続を移す。
-
-1. 制御側は移行先の容量確認と枠の確保を一つの操作として確定する。最後の一枠を複数人が同時に希望したら一人だけが取得し、残りは旧接続で通話を続ける。運用者は退避を取りやめられる。
-2. SDK は旧接続を維持して新接続を準備する。公開者の移行では配信中の全購読者、購読者の移行ではその本人について、新経路からの受信を確認する。ミュート中、帯域制御で停止中、購読者がいない場合は接続準備だけで進める。
-3. 公開者と購読者が並行して移る場合は、片方が切り替わったらその組の受信確認を取り直す。無関係の人の入退室で準備をやり直さない。タイムアウトした候補だけを取り消す。
-4. SDK は新旧のうち一方だけを再生する。旧枠は回収完了まで容量に数え、使用枠がゼロになった SFU を停止する。
+[接続の需要と枠の集計](quint/resources.qnt)、[並行移行](quint/migration.qnt)、[再生先の切替](quint/playback.qnt)、[退避完了](quint/evacuation.qnt) を個別に検査する。
 
 突然停止した場合は [接続・復旧の契約](connection.md) に従う。容量不足、障害の繰り返し、端末からの応答停止があるときに、無瞬断や一定時間内の交換完了は保証しない。
