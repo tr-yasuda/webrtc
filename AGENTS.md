@@ -21,18 +21,22 @@
 - [session-server](apps/session-server/src/main.rs) はモジュラーモノリスとして、ルーム作成、許可発行、入退室などのユースケースごとに入力・判断・結果を追えるようにする。各ルーターに必要な状態だけを渡す。参加状態の判定は [room-membership](packages/room-membership)、永続化は [membership](apps/session-server/src/membership) が担当する。別機能から参加台帳を直接更新しない。
 - 単体テストは対象の隣に置く。Rust は同じモジュールの `#[cfg(test)]`、TypeScript は `*.test.ts` を使う。複数の実行単位をまたぐ試験と配布物の試験は [e2e/](e2e/) に置く。SDK 単体テストはソースを読み、ビルド済みの `dist/` を必要としない。公開エントリと型宣言は tarball を別プロジェクトに導入して検査する。
 - 仕様文書は [セッション](spec/session/)、[メディア](spec/media/)、[構成](spec/architecture/)、[検証](spec/verification/) に分ける。移動時は案内と相対リンクも更新する。
+- README ではサービスの目的、実装済みの操作、仕様段階の機能を区別する。開発環境と検査手順は [CONTRIBUTING.md](CONTRIBUTING.md) に置く。
 - 1 ファイル 1 責務を原則とする。コードコメントは日本語で、変更時に守る理由を記す。[.editorconfig](.editorconfig) に従い UTF-8、LF、末尾改行を使う。Nix は空白 2 個、Rust は 4 個。Lean は `Sfu/PubSub.lean`、Quint は `pubsub.qnt` や `joinOutcome.qnt` の命名に合わせる。
 
 ## 開発環境と moon
 
-- [開発シェル](README.md#開発環境) は言語やシステムのツールを提供する。JavaScript の依存は pnpm、Rust の依存は Cargo で管理する。初回と CLI 更新時には `moon run workspace:install-tools` で cargo-nextest と cargo-fuzz を導入する。
+- [開発シェル](CONTRIBUTING.md#開発環境) は言語やシステムのツールを提供する。JavaScript の依存は pnpm、Rust の依存は Cargo で管理する。初回と CLI 更新時には `moon run workspace:install-tools` で cargo-nextest と cargo-fuzz を導入する。
 - [ワークスペース](.moon/workspace.yml) でプロジェクトを検出し、各 `moon.yml` に言語と役割を指定する。言語・役割ごとに共通の検査は [.moon/tasks/](.moon/tasks/) で継承する。依存はマニフェストからの推論を確認し、生成物を使う場合は該当タスクの `deps` で順序を示す。単一コマンドのためにシェルスクリプトを増やさない。
 - JavaScript パッケージは自身の `package.json` に使用する依存とスクリプトを持つ。TypeScript はネイティブコンパイラで型検査し、Oxlint と Oxfmt を実行する。Vitest の対象はパッケージの `vitest.config.ts` に定義し、[ルートの projects](vitest.config.ts) から参照する。単体と全体で同じテストを検出することを確かめる。
+- moon の `format` と `lint` は言語ごとに定義する。Rust は Cargo、JavaScript は pnpm のスクリプトから実行し、対象や除外は各ツールの設定に置く。複数の検査は moon の `deps` で組み合わせる。
+- 依存更新では [pnpm](pnpm-workspace.yaml) と [Cargo](.cargo/config.toml) の公開後の待機期間を守る。既存のロックファイルには待機期間が遡って適用されない場合があるため、追加された版と取得元も確認する。
 
 ## 完了前の検査
 
 - `moon run <プロジェクト名>:check` で変更したプロジェクトを確認し、`moon run :check` で全体を検査する。[CI](.github/workflows/spec.yml) では rustfmt、Clippy、Oxfmt、Oxlint の失敗を個別に判別できるようにする。Rust の検査は独立した `fuzz/` も対象にする。
-- 境界の変更は `moon run workspace:architecture` で依存グラフを調べる。SDK は `dist/` のない状態でも検査する。入退室を変えたら `moon run e2e:session`、ブラウザーの経路は `moon run e2e:browser` で確かめる。
+- 境界の変更は `moon query projects` で依存関係を調べる。SDK は `dist/` のない状態でも検査する。入退室を変えたら `moon run e2e:session`、ブラウザーの経路は `moon run e2e:browser` で確かめる。
+- テストを追加する前に、見つけたい不具合と既存の検査で見逃す条件を示す。ツールが推論する依存関係やタスク名をテストで再定義しない。
 - [受け入れ条件](spec/verification/acceptance.md) に照らし、モデルで確認した性質、実装で試した条件、未検証の範囲を区別する。プロパティテストや fuzzing で見つけた反例は再現可能な回帰試験にする。
 
 ## コミットと PR
