@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { Channel } from "./socket.js";
 
 function socket() {
-  let deliver!: (message: object) => void;
+  let deliver!: (message: object | string) => void;
   class Socket {
     close = vi.fn();
     protocol = "sfu.v1";
@@ -10,7 +10,11 @@ function socket() {
 
     constructor() {
       deliver = (message) =>
-        this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(message) }));
+        this.onmessage?.(
+          new MessageEvent("message", {
+            data: typeof message === "string" ? message : JSON.stringify(message),
+          }),
+        );
     }
   }
   vi.stubGlobal("WebSocket", Socket);
@@ -74,6 +78,19 @@ test("a roster queued after the initial snapshot cannot replace the leave respon
     });
     await expect(channel.receive("session.leave", requestId)).resolves.toMatchObject({
       status: "ok",
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("an escaped duplicate key in a nested server object is rejected", async () => {
+  try {
+    const { channel, deliver } = socket();
+    const wire = String.raw`{"type":"event","op":"session.challenge","body":{"audience":"first","aud\u0069ence":"second","nonce":"${"a".repeat(43)}"}}`;
+    deliver(wire);
+    await expect(channel.receive("session.challenge")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
     });
   } finally {
     vi.unstubAllGlobals();

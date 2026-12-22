@@ -242,6 +242,50 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
     },
   );
 
+  await t.test(
+    "pending Join closes the socket and waits before a fresh challenge",
+    { timeout: 5000 },
+    async (t) => {
+      const { roomId, options } = await room();
+      const requests = [];
+      const sockets = [];
+      globalThis.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          super(url, { protocols, headers: { origin } });
+          sockets.push(this);
+        }
+        send(wire) {
+          const request = JSON.parse(wire);
+          if (request.op === "session.join") {
+            requests.push({ id: request.requestId, at: performance.now() });
+            if (requests.length === 1) {
+              const reply = {
+                type: "response",
+                op: request.op,
+                requestId: request.requestId,
+                status: "pending",
+                retryAfterMs: 500,
+              };
+              this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(reply) }));
+              return;
+            }
+          }
+          super.send(wire);
+        }
+      };
+      t.after(() => {
+        globalThis.WebSocket = NativeSocket;
+        for (const socket of sockets) socket.close();
+      });
+      const joined = await createClient(options).join(roomId);
+      assert.equal(sockets.length, 2);
+      assert.equal(sockets[0].readyState, NativeSocket.CLOSED);
+      assert.equal(requests[0].id, requests[1].id);
+      assert.ok(requests[1].at - requests[0].at >= 500);
+      await joined.leave();
+    },
+  );
+
   const traces = {
     normal: "joinedTest",
     lost: "responseLostTest",

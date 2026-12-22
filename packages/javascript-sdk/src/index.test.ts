@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 import * as fc from "fast-check";
-import { createClient } from "./index.js";
+import { createClient, SfuError } from "./index.js";
 
 const signalUrl = "wss://session.example/v1/signal";
 test("aborting before join never asks for a grant", async () => {
@@ -63,4 +63,29 @@ test("canceling inside getGrant stops waiting for a grant that never settles", a
   ).rejects.toMatchObject({
     code: "ABORTED",
   });
+});
+
+test("canceling before transmission interrupts the retry delay", async () => {
+  vi.useFakeTimers();
+  try {
+    const controller = new AbortController();
+    const asked = Promise.withResolvers<void>();
+    const getGrant = vi.fn(async () => {
+      asked.resolve();
+      throw new SfuError("INTERNAL_UNAVAILABLE", 30000);
+    });
+    const pending = createClient({ signalUrl, audience: "test", getGrant }).join(
+      crypto.randomUUID(),
+      { signal: controller.signal },
+    );
+    const result = pending.catch((error) => error.code);
+    await asked.promise;
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await Promise.race([result, Promise.resolve("still waiting")])).toBe("ABORTED");
+    expect(getGrant).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

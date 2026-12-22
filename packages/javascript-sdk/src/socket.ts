@@ -2,15 +2,30 @@ import validate from "./server-message.js";
 export class SfuError extends Error {
   readonly code: string;
 
-  constructor(code: string) {
+  readonly retryAfterMs?: number;
+
+  constructor(code: string, retryAfterMs?: number) {
     super(code);
     this.code = code;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
 function parseMessage(wire: string) {
   const message = JSON.parse(wire);
   if (!validate(message)) throw new SfuError("BAD_REQUEST");
+  // JSON.parse は同名キーを上書きするため、スキーマ検証後も元の文字列で照合する。
+  const objects: Set<string>[] = [];
+  for (const [token] of wire.matchAll(/"(?:[^"\\]|\\.)*"(?:\s*:)?|[{}]/g)) {
+    if (token === "{") objects.push(new Set());
+    else if (token === "}") objects.pop();
+    else if (token.endsWith(":")) {
+      const key: string = JSON.parse(token.slice(0, -1));
+      const keys = objects.at(-1)!;
+      if (keys.has(key)) throw new SfuError("BAD_REQUEST");
+      keys.add(key);
+    }
+  }
   return message;
 }
 
@@ -101,7 +116,7 @@ export class Channel {
       msg.type !== (requestId ? "response" : "event")
     )
       throw new SfuError("BAD_REQUEST");
-    if (msg.status === "error") throw new SfuError(msg.error.code);
+    if (msg.status === "error") throw new SfuError(msg.error.code, msg.error.retryAfterMs);
     return msg;
   }
 

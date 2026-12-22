@@ -16,29 +16,42 @@ export type Session = {
 export function isRetryable(error: unknown) {
   return (
     error instanceof SfuError &&
-    [
-      "DISCONNECTED",
-      "GRANT_EXPIRED",
-      "INTERNAL_UNAVAILABLE",
-      "AUTH_UNAVAILABLE",
-      "CAPACITY_EXHAUSTED",
-    ].includes(error.code)
+    ((error.code === "RESOURCE_LIMIT" && error.retryAfterMs !== undefined) ||
+      [
+        "DISCONNECTED",
+        "GRANT_EXPIRED",
+        "INTERNAL_UNAVAILABLE",
+        "AUTH_UNAVAILABLE",
+        "CAPACITY_EXHAUSTED",
+      ].includes(error.code))
   );
 }
 
-export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+export function sleep(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(finish, ms);
+    signal?.addEventListener("abort", finish);
+    function finish() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", finish);
+      resolve();
+    }
+  });
+}
 
-async function receiveSession(channel: Channel, requestId: string): Promise<Session> {
-  const response = await channel.receive("session.join", requestId);
+async function receiveSession(
+  channel: Channel,
+  joined: { memberId: string; revision: number },
+): Promise<Session> {
   const { body: state } = await channel.receive("session.snapshot");
-  const memberId = response.body.memberId;
+  const memberId = joined.memberId;
   if (
-    response.status !== "ok" ||
     typeof memberId !== "string" ||
     state.self.memberId !== memberId ||
     state.self.status !== "active" ||
     !Number.isSafeInteger(state.revision) ||
-    state.revision !== response.body.revision ||
+    state.revision !== joined.revision ||
     !Array.isArray(state.members) ||
     !state.members.includes(memberId)
   )
@@ -90,6 +103,7 @@ export class JoinAttempt {
         Math.min(ATTEMPT_TIMEOUT_MS, Math.max(0, retryUntil - Date.now())),
       );
       const stop = signal && !canceling ? AbortSignal.any([signal, deadline]) : deadline;
+      let minimum = 0;
       let channel: Channel | undefined;
       const interrupt = () => channel?.close();
       try {
@@ -114,7 +128,11 @@ export class JoinAttempt {
           retryUntil = Date.now() + JOIN_TIMEOUT_MS;
           joinSent = true;
         }
-        return await receiveSession(channel, this.id);
+        const reply = await channel.receive("session.join", this.id);
+        if (reply.status === "ok") return await receiveSession(channel, reply.body);
+        if (reply.status !== "pending") throw new SfuError("BAD_REQUEST");
+        channel.close();
+        minimum = reply.retryAfterMs;
       } catch (error) {
         channel?.close();
         if (signal?.aborted && !canceling) continue;
@@ -126,13 +144,14 @@ export class JoinAttempt {
           throw new SfuError("ABORTED");
         const lostGrantResponse = joinSent && !channel && error instanceof TypeError;
         if (!lostGrantResponse && !isRetryable(error)) throw error;
-        const remaining = Math.max(0, retryUntil - Date.now());
-        const delay = interval / 2 + Math.floor(Math.random() * (interval / 2 + 1));
-        await sleep(Math.min(remaining, delay));
-        interval = Math.min(MAX_RETRY_DELAY_MS, interval * 2);
+        if (error instanceof SfuError) minimum = error.retryAfterMs ?? 0;
       } finally {
         stop.removeEventListener("abort", interrupt);
       }
+      const remaining = Math.max(0, retryUntil - Date.now());
+      const jitter = interval / 2 + Math.floor(Math.random() * (interval / 2 + 1));
+      await sleep(Math.min(remaining, Math.max(minimum, jitter)), canceling ? undefined : signal);
+      interval = Math.min(MAX_RETRY_DELAY_MS, interval * 2);
     }
     throw new SfuError("JOIN_OUTCOME_UNKNOWN");
   }

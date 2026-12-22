@@ -175,7 +175,8 @@ export class Room implements RoomHandle {
           (error.code === "STALE_GENERATION" || error.code === "JOIN_OUTCOME_UNKNOWN");
         if (!needsLookup && !isRetryable(error)) throw error;
         reconnect = true;
-        await sleep(250);
+        const minimum = error instanceof SfuError ? (error.retryAfterMs ?? 0) : 0;
+        await sleep(Math.max(250, minimum));
       }
     }
   }
