@@ -8,4 +8,4 @@ tasks:
     command: cargo nextest run --locked
   check:
     command: noop
-    deps: [rustfmt, clippy, build, test]
+    deps: [format, lint, build, test]

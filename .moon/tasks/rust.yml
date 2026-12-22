@@ -2,7 +2,7 @@ inheritedBy:
   language: rust
 
 tasks:
-  rustfmt:
+  format:
     command: cargo fmt --check
-  clippy:
+  lint:
     command: cargo clippy --all-targets --locked -- -D warnings

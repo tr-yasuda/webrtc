@@ -15,6 +15,6 @@ tasks:
     deps: [javascript-sdk:build]
   check:
     command: noop
-    deps: [oxlint, oxfmt, session, consumer]
+    deps: [lint, format, session, consumer]
     options:
       runDepsInParallel: false

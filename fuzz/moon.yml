@@ -17,4 +17,4 @@ tasks:
       runDepsInParallel: false
   check:
     command: noop
-    deps: [rustfmt, clippy, test]
+    deps: [format, lint, test]

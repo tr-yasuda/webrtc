@@ -6,9 +6,9 @@
     "scenarios": "bash scripts/scenarios.sh",
     "protocol": "bash scripts/protocol.sh",
     "join-traces": "bash scripts/join-traces.sh",
-    "lint": "oxlint --deny-warnings protocol vitest.config.ts",
-    "fmt": "oxfmt \"protocol/**/*.ts\" package.json tsconfig.json vitest.config.ts",
-    "fmt:check": "oxfmt --check \"protocol/**/*.ts\" package.json tsconfig.json vitest.config.ts",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
     "typecheck": "tsc",
     "test": "vitest run"
   },

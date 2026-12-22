@@ -2,6 +2,18 @@ packages:
   - e2e
   - spec
   - packages/*
+minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Quint の間接依存。9.0.6 の integrity を変更する場合は例外を再評価する。
+  - "@octokit/endpoint@9.0.6"
+strictDepBuilds: true
 allowBuilds:
   protobufjs: false
+# Quint 0.35.0 は tar 7 のストリーム API を使う。tar 8 への更新とファイル展開用のパッチは同時に扱う。
+overrides:
+  "@informalsystems/quint@0.35.0>tar": 8.1.10
+patchedDependencies:
+  '@informalsystems/quint@0.35.0': patches/@informalsystems__quint@0.35.0.patch

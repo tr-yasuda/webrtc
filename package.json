@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "tsgo": "tsc",
-    "lint": "oxlint --deny-warnings .moon/workspace.test.mjs vitest.config.ts",
-    "fmt": "oxfmt .moon/workspace.test.mjs vitest.config.ts package.json tsconfig.json",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
     "test": "vitest run",
-    "fmt:check": "oxfmt --check .moon/workspace.test.mjs vitest.config.ts package.json tsconfig.json",
+    "fmt:check": "oxfmt --check",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

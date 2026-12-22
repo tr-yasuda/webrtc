@@ -116,7 +116,7 @@ tasks:
 
   check:
     command: noop
-    deps: [oxlint, oxfmt, test, models, proofs]
+    deps: [lint, format, test, models, proofs]
     options:
       # models と proofs は同じ Lean 作業領域に書き込むため、並行実行しない。
       runDepsInParallel: false

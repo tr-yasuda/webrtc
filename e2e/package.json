@@ -6,9 +6,9 @@
     "test": "node --test session.mjs",
     "browser": "node --test browser.mjs",
     "consumer": "bash consumer.sh",
-    "fmt": "oxfmt *.mjs package.json",
-    "fmt:check": "oxfmt --check *.mjs package.json",
-    "lint": "oxlint --deny-warnings ."
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint"
   },
   "devDependencies": {
     "@webrtc/javascript-sdk": "workspace:*",

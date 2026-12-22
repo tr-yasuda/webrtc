@@ -12,4 +12,4 @@ tasks:
     command: pnpm test
   check:
     command: noop
-    deps: [typecheck, oxlint, oxfmt, test]
+    deps: [typecheck, lint, format, test]

@@ -9,4 +9,4 @@ tasks:
     command: cargo test --locked --doc
   check:
     command: noop
-    deps: [rustfmt, clippy, test, doctest]
+    deps: [format, lint, test, doctest]

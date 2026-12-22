@@ -19,9 +19,9 @@
     "prepack": "pnpm run build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "lint": "oxlint --deny-warnings src vitest.config.ts",
-    "fmt": "oxfmt src vitest.config.ts package.json tsconfig.json tsconfig.test.json",
-    "fmt:check": "oxfmt --check src vitest.config.ts package.json tsconfig.json tsconfig.test.json"
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

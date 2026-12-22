@@ -2,7 +2,7 @@ inheritedBy:
   languages: [javascript, typescript]
 
 tasks:
-  oxlint:
+  lint:
     command: pnpm run lint
-  oxfmt:
+  format:
     command: pnpm run fmt:check
