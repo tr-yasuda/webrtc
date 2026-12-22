@@ -1,3 +1,6 @@
+env:
+  QUINT_HOME: '$workspaceRoot/spec/.cache/.quint'
+
 tasks:
   install:
     command: pnpm install --recursive --frozen-lockfile --ignore-scripts
@@ -21,13 +24,117 @@ tasks:
     command: noop
     deps: [protocol, scenarios, lean]
 
+  verify-sfu:
+    command: ./node_modules/.bin/quint verify quint/sfu.qnt --backend=veil
+    deps: [install]
+
+  verify-replay:
+    command: ./node_modules/.bin/quint verify quint/replay.qnt --backend=veil
+    deps: [install]
+
+  verify-reconnect:
+    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --temporal=reclaimed
+    deps: [install]
+
+  verify-ownership:
+    command: ./node_modules/.bin/quint verify quint/ownership.qnt --backend=veil --temporal=released
+    deps: [install]
+
+  verify-authority:
+    command: ./node_modules/.bin/quint verify quint/authority.qnt --backend=veil
+    deps: [install]
+
+  verify-signaling:
+    command: ./node_modules/.bin/quint verify quint/signaling.qnt --backend=veil
+    deps: [install]
+
+  verify-recoveryWindow:
+    command: ./node_modules/.bin/quint verify quint/recoveryWindow.qnt --backend=veil
+    deps: [install]
+
+  verify-joinOutcome:
+    command: ./node_modules/.bin/quint verify quint/joinOutcome.qnt --backend=veil
+    deps: [install]
+
+  verify-joinSession:
+    command: ./node_modules/.bin/quint verify quint/joinSession.qnt --backend=veil --temporal=canExit
+    deps: [install]
+
+  verify-playback:
+    command: ./node_modules/.bin/quint verify quint/playback.qnt --backend=veil
+    deps: [install]
+
+  verify-egress:
+    command: ./node_modules/.bin/quint verify quint/egress.qnt --backend=veil
+    deps: [install]
+
+  verify-keys:
+    command: ./node_modules/.bin/quint verify quint/keys.qnt --backend=veil
+    deps: [install]
+
+  verify-keyCache:
+    command: ./node_modules/.bin/quint verify quint/keyCache.qnt --backend=veil
+    deps: [install]
+
+  verify-evacuation:
+    command: ./node_modules/.bin/quint verify quint/evacuation.qnt --backend=veil --init=start --temporal=completes
+    deps: [install]
+
   models:
-    command: pnpm run models
+    command: noop
+    deps:
+      - verify-sfu
+      - verify-replay
+      - verify-reconnect
+      - verify-ownership
+      - verify-authority
+      - verify-signaling
+      - verify-recoveryWindow
+      - verify-joinOutcome
+      - verify-joinSession
+      - verify-playback
+      - verify-egress
+      - verify-keys
+      - verify-keyCache
+      - verify-evacuation
+    options:
+      runDepsInParallel: false
+
+  prove-loopback:
+    command: ./node_modules/.bin/quint verify quint/sfu.qnt --backend=veil --invariant=noLoopback --proofs=proofs/Loopback.lean
+    deps: [install]
+
+  prove-departure:
+    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --invariant=departed --proofs=proofs/Departure.lean
+    deps: [install]
+
+  prove-microphone:
+    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --invariant=microphone --proofs=proofs/Microphone.lean
+    deps: [install]
+
+  prove-recorded:
+    command: ./node_modules/.bin/quint verify quint/authority.qnt --backend=veil --invariant=recorded --proofs=proofs/Recorded.lean
+    deps: [install]
+
+  prove-egress:
+    command: ./node_modules/.bin/quint verify quint/egress.qnt --backend=veil --invariant=egressSafe --proofs=proofs/Egress.lean
+    deps: [install]
+
+  prove-joinSession:
+    command: ./node_modules/.bin/quint verify quint/joinSession.qnt --backend=veil --invariant=uniqueMember --proofs=proofs/JoinSession.lean
     deps: [install]
 
   proofs:
-    command: pnpm run proofs
-    deps: [install]
+    command: noop
+    deps:
+      - prove-loopback
+      - prove-departure
+      - prove-microphone
+      - prove-recorded
+      - prove-egress
+      - prove-joinSession
+    options:
+      runDepsInParallel: false
 
   check:
     command: noop

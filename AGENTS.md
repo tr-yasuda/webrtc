@@ -30,12 +30,14 @@ Lean のモジュールは `Sfu/PubSub.lean`、Quint は `pubsub.qnt` や `joinO
 ## テストの追加
 
 - Quint の操作列は `spec/quint/*Tests.qnt` に置き、テスト名を `Test` で終える。再接続を変えたら、古い通知が復旧後に届く順序も試す。
-- Veil の探索対象は `spec/scripts/models.sh`、Quint の遷移を使う証明は `spec/scripts/proofs.sh` に登録する。
+- `spec/moon.yml` にモデルごとの検査タスクを定義する。状態探索は `models`、Lean の証明は `proofs` の依存先に加える。状態探索ではメインモジュールの `invariant` をすべて検査するため、`--invariant` は指定しない。
 - 通信形式を変えたら、定義の隣の `*.examples.json` に受理例と拒否例を加える。経路数や上限は Quint の出力を使い、TypeScript で再計算しない。
 
 ## コミットと PR
 
-- 新しいブランチに `codex/` を付けない。変更の目的が分かる名前を使う。
+- 新しいブランチは `<type>/<scope>-<変更内容>` の形式で、PR タイトルの type と scope に合わせる。
+  たとえば `feat(session)` なら `feat/session-join-leave`、`fix(session)` なら `fix/session-stale-disconnect` とする。
+  scope がない場合は `docs/update-readme` のように `<type>/<変更内容>` とする。`codex/` は付けない。
 - コミット件名と PR タイトルは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) に従う。
   `fix(session): 復旧後に届いた旧接続の切断通知を無視する` のように説明を日本語で書く。
 - `main` へのマージは squash のみで、既定の件名は PR タイトルになる。タイトルには差分全体の目的を書く。

@@ -14,6 +14,7 @@ moon run spec:check
 | `moon run spec:scenarios` | Quint の固定シナリオと境界テスト |
 | `moon run spec:lean` | Lean のビルド |
 | `moon run spec:test` | 上の 3 タスクを並行して実行 |
+| `moon run spec:verify-sfu` | `sfu.qnt` の全不変条件を検査 |
 | `moon run spec:models` | Veil による状態探索と時間に関する性質の検査 |
 | `moon run spec:proofs` | Quint の遷移を使う Lean の証明 |
 
