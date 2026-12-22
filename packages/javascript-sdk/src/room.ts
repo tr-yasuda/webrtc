@@ -10,6 +10,7 @@ export class Room implements RoomHandle {
   private state: RoomState;
   private recovery?: AbortController;
   private leaving?: Promise<void>;
+  private leaveRequestId?: string;
   private readonly pending: Array<() => void> = [];
   private readonly listeners = new Set<(state: RoomState) => void>();
 
@@ -125,8 +126,11 @@ export class Room implements RoomHandle {
   leave() {
     if (this.state.status === "ended") return Promise.resolve();
     if (!this.leaving) {
+      const retry = this.leaveRequestId !== undefined;
+      this.leaveRequestId ??= crypto.randomUUID();
+      const requestId = this.leaveRequestId;
       this.leaving = Promise.resolve()
-        .then(() => this.confirmLeave())
+        .then(() => this.confirmLeave(requestId, retry))
         .then((endReason) => {
           this.clear();
           this.update({ ...this.state, status: "ended", members: Object.freeze([]), endReason });
@@ -136,14 +140,15 @@ export class Room implements RoomHandle {
           throw error;
         });
       this.recovery?.abort();
-      this.update({ ...this.state, status: "leaving" });
+      if (!retry) this.update({ ...this.state, status: "leaving" });
     }
     return this.leaving;
   }
 
-  private async confirmLeave(): Promise<RoomState["endReason"]> {
-    const requestId = crypto.randomUUID();
-    let reconnect = false;
+  private async confirmLeave(
+    requestId: string,
+    reconnect: boolean,
+  ): Promise<RoomState["endReason"]> {
     for (;;) {
       try {
         if (reconnect) {

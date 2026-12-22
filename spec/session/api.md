@@ -76,7 +76,7 @@ interface RoomHandle {
 | `subscribe` | 購読 ID を確定して解決する。同じ Publication への同時または連続の呼び出しは有効な購読を共有する。解除後に購読し直すと新しい購読 ID を受け取る。 |
 | `setMuted(id,true)`、`unpublish`、`unsubscribe` | 対象の端末での送信または受信表示を直ちに止める。送出の停止が確定してから解決する。 |
 | `setMuted(id,false)` | 公開再開の意図が確定してから解決する。SDK は現権限、現接続または許可された準備経路、最新のローカル意図を照合してからトラックを送る。 |
-| `leave` | 端末の送受信、再接続、候補を直ちに停止する。制御側の退出と送出停止を確認してから解決する。同じ `RoomHandle` の繰り返しは同じ退出処理を共有する。 |
+| `leave` | 端末の送受信、再接続、候補を直ちに停止する。制御側の退出と送出停止を確認してから解決する。同じ `RoomHandle` の繰り返しは同じ退出処理を共有する。退出の照会中に `REAUTH_REQUIRED` で拒否された場合は、ログイン後に同じハンドルで `leave()` を呼び直す。SDK は `leaving` を維持し、元の要求 ID で退出結果を照会する。 |
 
 `publish` は `kind` が `audio` または `video` で `readyState` が `live` のトラックを受け付ける。映像の `source` の既定値は `camera` とし、画面共有では `screen` を指定する。音声は `source` を省略し、内部では `microphone` と扱う。ブラウザーが SDK の clone に `ended` を通知したら、SDK は同じ `publicationId` を解除する。入力トラックをアプリから停止する場合は、先に `unpublish(publicationId)` を呼ぶ。元トラックに対する `stop()` から clone の終了イベントは発生しない。[Media Capture and Streams §4.3.1](https://www.w3.org/TR/mediacapture-streams/#track-life-cycle)
 

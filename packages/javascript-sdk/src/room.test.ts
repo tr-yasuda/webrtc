@@ -119,3 +119,25 @@ test("retry requests from two login listeners resume one connection", async () =
   await vi.waitFor(() => expect(room.getState().status).toBe("joined"));
   expect(connect).toHaveBeenCalledTimes(2);
 });
+
+test("retrying leave after login keeps the original request and never rejoins", async () => {
+  const send = vi.fn();
+  const receive = vi
+    .fn()
+    .mockRejectedValueOnce(new SfuError("DISCONNECTED"))
+    .mockResolvedValue({ status: "ok", body: { memberId: "me", status: "ended", reason: "left" } });
+  const channel = { send, receive, close: vi.fn(), onDisconnect: vi.fn(), onSnapshot: vi.fn() };
+  const session = { channel, memberId: "me", members: ["me"], revision: 1 };
+  const connect = vi
+    .fn()
+    .mockRejectedValueOnce(new SfuError("REAUTH_REQUIRED"))
+    .mockResolvedValue({ ...session, channel: { ...channel } });
+  const room = new Room(session, { connect }, vi.fn());
+  const states: string[] = [];
+  room.watchState(({ status }) => states.push(status));
+  await expect(room.leave()).rejects.toMatchObject({ code: "REAUTH_REQUIRED" });
+  await room.leave();
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  expect(connect.mock.calls).toEqual([[{ recoverForLeave: true }], [{ recoverForLeave: true }]]);
+  expect(states).toEqual(["joined", "leaving", "ended"]);
+});
