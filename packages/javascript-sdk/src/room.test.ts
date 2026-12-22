@@ -91,7 +91,7 @@ test("a closing socket can only reconnect for leave and drains roster events", a
   const states: string[] = [];
   room.watchState((state) => states.push(state.status));
   await room.leave();
-  expect(connect).toHaveBeenCalledExactlyOnceWith({ recoverForLeave: true });
+  expect(connect).toHaveBeenCalledExactlyOnceWith({ intent: "leave" });
   expect(recovered.onSnapshot).not.toBe(initialListener);
   expect(states).toEqual(["joined", "leaving", "ended"]);
 });
@@ -138,6 +138,6 @@ test("retrying leave after login keeps the original request and never rejoins", 
   await expect(room.leave()).rejects.toMatchObject({ code: "REAUTH_REQUIRED" });
   await room.leave();
   expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
-  expect(connect.mock.calls).toEqual([[{ recoverForLeave: true }], [{ recoverForLeave: true }]]);
+  expect(connect.mock.calls).toEqual([[{ intent: "leave" }], [{ intent: "leave" }]]);
   expect(states).toEqual(["joined", "leaving", "ended"]);
 });

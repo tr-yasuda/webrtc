@@ -219,15 +219,15 @@ export async function start(t, appOrigin) {
         ),
       );
       const members = {},
-        canceled = [];
+        joins = [];
       for (const row of response.kvs ?? []) {
         const path = Buffer.from(row.key, "base64").toString().slice(prefix.length);
         assert(!/^(slots|relays|turn)\//.test(path));
         const value = JSON.parse(Buffer.from(row.value, "base64").toString());
         if (path.startsWith("members/")) members[path.slice(8)] = value;
-        if (path.startsWith("joins/") && value.canceled) canceled.push(path);
+        if (path.startsWith("joins/")) joins.push(value);
       }
-      return { members, canceled };
+      return { members, joins };
     }
     return {
       roomId,

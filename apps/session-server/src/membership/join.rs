@@ -1,6 +1,6 @@
 use super::{
     Membership, Session,
-    ledger::{Binding, JoinRecord, Member, Snapshot},
+    ledger::{Binding, Change, Member, Snapshot},
     socket::Request,
 };
 use crate::{Failure, grants::Admission, now, rooms::RoomId};
@@ -116,27 +116,24 @@ impl Membership {
         let applied_at = now();
         check_application(applied_at, request.expires_at)?;
         let (next, outcome) = decide_admission(current, command, applied_at);
-        if matches!(outcome, Outcome::Ended(_)) {
-            let id = next.member().ok_or(Failure("INTERNAL_UNAVAILABLE"))?;
-            room.members
-                .get_mut(&id)
-                .ok_or(Failure("INTERNAL_UNAVAILABLE"))?
-                .apply(next);
-            room.revision += 1;
-            self.ledger.commit(&room, Some(id), None).await?;
-            return Err(Failure("MEMBER_ENDED"));
-        }
-        let record = JoinRecord {
-            applied_at: Some(applied_at),
-            member: next.member(),
-            canceled: next == Participation::Canceled,
-        };
         match outcome {
+            Outcome::Ended(_) => {
+                let id = next.member().ok_or(Failure("INTERNAL_UNAVAILABLE"))?;
+                room.members
+                    .get_mut(&id)
+                    .ok_or(Failure("INTERNAL_UNAVAILABLE"))?
+                    .apply(next);
+                room.revision += 1;
+                self.ledger.commit(&room, Change::Member(id)).await?;
+                Err(Failure("MEMBER_ENDED"))
+            }
             Outcome::StaleOwner => Err(Failure("STALE_GENERATION")),
             Outcome::Canceled => {
-                self.ledger
-                    .commit(&room, None, Some((&binding, record)))
-                    .await?;
+                let change = Change::Cancel {
+                    binding,
+                    applied_at,
+                };
+                self.ledger.commit(&room, change).await?;
                 Err(Failure("NOT_FOUND"))
             }
             Outcome::AlreadyEnded(_) => Err(Failure("MEMBER_ENDED")),
@@ -155,11 +152,12 @@ impl Membership {
                     })
                     .apply(next);
                 let session = Session { target, id, socket };
-                if let Err(error) = self
-                    .ledger
-                    .commit(&room, Some(id), Some((&binding, record)))
-                    .await
-                {
+                let change = Change::Admit {
+                    binding,
+                    member: id,
+                    applied_at,
+                };
+                if let Err(error) = self.ledger.commit(&room, change).await {
                     session.reconcile_join(self, room.version);
                     return Err(error);
                 }

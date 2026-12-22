@@ -18,7 +18,7 @@ test("the next lookup waits out the server delay left at the recovery deadline",
       },
       crypto.randomUUID(),
     );
-    const first = attempt.connect({ recovering: true }).catch((error) => error.code);
+    const first = attempt.connect({ intent: "recover" }).catch((error) => error.code);
     await started.promise;
     await vi.advanceTimersByTimeAsync(120_000);
     expect(await first).toBe("JOIN_OUTCOME_UNKNOWN");
@@ -26,7 +26,7 @@ test("the next lookup waits out the server delay left at the recovery deadline",
 
     const controller = new AbortController();
     const next = attempt
-      .connect({ recovering: true, signal: controller.signal })
+      .connect({ intent: "recover", signal: controller.signal })
       .catch((error) => error.code);
     await vi.advanceTimersByTimeAsync(4_999);
     expect(getGrant).toHaveBeenCalledTimes(5);

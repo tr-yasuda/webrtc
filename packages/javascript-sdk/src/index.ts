@@ -50,50 +50,57 @@ async function waitForShared<T>(operation: Promise<T>, signal?: AbortSignal): Pr
   }
 }
 
+type RoomEntry =
+  | { status: "shared"; room: Promise<RoomHandle> }
+  | { status: "unresolved"; attempt: JoinAttempt; intent: "join" | "cancel" };
+
 export function createClient(options: Options): Client {
-  type Unresolved = { attempt: JoinAttempt; canceled: boolean };
-  const rooms = new Map<string, Promise<RoomHandle> | Unresolved>();
-  return {
-    async join(roomId, { signal } = {}) {
-      const existing = rooms.get(roomId);
-      if (existing instanceof Promise) {
-        const room = await waitForShared(existing, signal);
-        if (signal?.aborted) throw new SfuError("ABORTED");
-        if (room.getState().status !== "leaving" && room.getState().status !== "ended") return room;
-        await waitForShared(room.leave(), signal);
-        return this.join(roomId, { signal });
-      }
+  const rooms = new Map<string, RoomEntry>();
+
+  async function join(
+    roomId: string,
+    { signal }: { signal?: AbortSignal } = {},
+  ): Promise<RoomHandle> {
+    if (signal?.aborted) throw new SfuError("ABORTED");
+    const existing = rooms.get(roomId);
+    if (existing?.status === "shared") {
+      const room = await waitForShared(existing.room, signal);
       if (signal?.aborted) throw new SfuError("ABORTED");
-      const attempt = existing?.attempt ?? new JoinAttempt(options, roomId);
-      const stop = existing?.canceled ? AbortSignal.abort() : signal;
-      const clear = () => {
-        if (rooms.get(roomId) === pending) rooms.delete(roomId);
-      };
-      const pending = attempt
-        .connect({ signal: stop })
-        .then(async (session) => {
-          const room = new Room(session, attempt, clear);
-          if (stop?.aborted) {
-            await room.leave();
-            throw new SfuError("ABORTED");
-          }
-          return room;
-        })
-        .catch((error) => {
-          if (
-            rooms.get(roomId) === pending &&
-            attempt.hasSentJoin &&
-            error instanceof SfuError &&
-            (error.code === "REAUTH_REQUIRED" || error.code === "JOIN_OUTCOME_UNKNOWN")
-          ) {
-            rooms.set(roomId, { attempt, canceled: stop?.aborted === true });
-          } else {
-            clear();
-          }
-          throw error;
-        });
-      rooms.set(roomId, pending);
-      return pending;
-    },
-  };
+      const { status } = room.getState();
+      if (status !== "leaving" && status !== "ended") return room;
+      await waitForShared(room.leave(), signal);
+      return join(roomId, { signal });
+    }
+
+    const attempt = existing?.attempt ?? new JoinAttempt(options, roomId);
+    const request =
+      existing?.intent === "cancel"
+        ? { intent: "cancel" as const }
+        : { intent: "join" as const, signal };
+    const clear = () => {
+      if (rooms.get(roomId) === entry) rooms.delete(roomId);
+    };
+    const pending = attempt.connect(request).then(async (session) => {
+      const room = new Room(session, attempt, clear);
+      if (request.intent === "join" && !signal?.aborted) return room;
+      await room.leave();
+      throw new SfuError("ABORTED");
+    });
+    const entry: RoomEntry = { status: "shared", room: pending };
+    rooms.set(roomId, entry);
+    try {
+      return await pending;
+    } catch (error) {
+      if (rooms.get(roomId) !== entry) throw error;
+      if (attempt.needsLookup(error)) {
+        const intent = signal?.aborted ? "cancel" : request.intent;
+        rooms.set(roomId, { status: "unresolved", attempt, intent });
+      } else {
+        rooms.delete(roomId);
+      }
+      throw error;
+    }
+  }
+
+  return { join };
 }

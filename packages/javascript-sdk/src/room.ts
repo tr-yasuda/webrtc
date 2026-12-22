@@ -8,10 +8,10 @@ export class Room implements RoomHandle {
   private readonly attempt: Pick<JoinAttempt, "connect">;
   private readonly clear: () => void;
   private state: RoomState;
-  private recovery?: AbortController;
-  private leaving?: Promise<void>;
-  private leaveRequestId?: string;
-  private readonly pending: Array<() => void> = [];
+  private operation?:
+    | { kind: "recover"; controller: AbortController }
+    | { kind: "leave"; requestId: string; pending?: Promise<void> };
+  private readonly notifications: Array<() => void> = [];
   private readonly listeners = new Set<(state: RoomState) => void>();
 
   constructor(session: Session, attempt: Pick<JoinAttempt, "connect">, clear: () => void) {
@@ -32,8 +32,7 @@ export class Room implements RoomHandle {
 
   private observe(session: Session) {
     session.channel.onDisconnect = () => {
-      if (this.session === session && !this.leaving && this.state.status === "joined")
-        void this.recover();
+      if (this.session === session && this.state.status === "joined") void this.recover();
     };
     let revision = session.revision;
     session.channel.onSnapshot = (next, members) => {
@@ -48,32 +47,35 @@ export class Room implements RoomHandle {
   }
 
   private async recover() {
-    if (this.recovery || this.leaving) return;
+    if (this.operation) return;
     const controller = new AbortController();
-    this.recovery = controller;
+    this.operation = { kind: "recover", controller };
     this.update({ ...this.state, status: "recovering" });
     while (!controller.signal.aborted) {
       try {
-        const session = await this.attempt.connect({ recovering: true, signal: controller.signal });
+        const session = await this.attempt.connect({
+          intent: "recover",
+          signal: controller.signal,
+        });
         if (controller.signal.aborted || session.memberId !== this.memberId) {
           session.channel.close();
           if (controller.signal.aborted) return;
           throw new SfuError("BAD_REQUEST");
         }
-        this.recovery = undefined;
+        this.operation = undefined;
         this.session = session;
         this.update({ ...this.state, status: "joined", members: Object.freeze(session.members) });
         this.observe(session);
         return;
       } catch (error) {
         if (controller.signal.aborted) return;
+        if (error instanceof SfuError && error.code === "JOIN_OUTCOME_UNKNOWN") continue;
+        this.operation = undefined;
         if (error instanceof SfuError && error.code === "MEMBER_ENDED") {
           this.clear();
           this.update({ ...this.state, status: "ended", members: Object.freeze([]) });
           return;
         }
-        if (error instanceof SfuError && error.code === "JOIN_OUTCOME_UNKNOWN") continue;
-        this.recovery = undefined;
         this.update({ ...this.state, status: "reauthRequired" });
         return;
       }
@@ -81,7 +83,7 @@ export class Room implements RoomHandle {
   }
 
   retryAuthentication() {
-    if (this.state.status === "reauthRequired" && !this.leaving) void this.recover();
+    if (this.state.status === "reauthRequired") void this.recover();
   }
 
   getState() {
@@ -109,10 +111,10 @@ export class Room implements RoomHandle {
   }
 
   private enqueue(action: () => void) {
-    if (this.pending.push(action) > 1) return;
-    while (this.pending.length) {
-      this.pending[0]();
-      this.pending.shift();
+    if (this.notifications.push(action) > 1) return;
+    while (this.notifications.length) {
+      this.notifications[0]();
+      this.notifications.shift();
     }
   }
 
@@ -125,24 +127,25 @@ export class Room implements RoomHandle {
 
   leave() {
     if (this.state.status === "ended") return Promise.resolve();
-    if (!this.leaving) {
-      const retry = this.leaveRequestId !== undefined;
-      this.leaveRequestId ??= crypto.randomUUID();
-      const requestId = this.leaveRequestId;
-      this.leaving = Promise.resolve()
-        .then(() => this.confirmLeave(requestId, retry))
-        .then((endReason) => {
-          this.clear();
-          this.update({ ...this.state, status: "ended", members: Object.freeze([]), endReason });
-        })
-        .catch((error) => {
-          this.leaving = undefined;
-          throw error;
-        });
-      this.recovery?.abort();
-      if (!retry) this.update({ ...this.state, status: "leaving" });
-    }
-    return this.leaving;
+    const previous = this.operation;
+    if (previous?.kind === "leave" && previous.pending) return previous.pending;
+
+    const retry = previous?.kind === "leave";
+    const requestId = retry ? previous.requestId : crypto.randomUUID();
+    const pending = Promise.resolve()
+      .then(() => this.confirmLeave(requestId, retry))
+      .then((endReason) => {
+        this.clear();
+        this.update({ ...this.state, status: "ended", members: Object.freeze([]), endReason });
+      })
+      .catch((error) => {
+        this.operation = { kind: "leave", requestId };
+        throw error;
+      });
+    this.operation = { kind: "leave", requestId, pending };
+    if (previous?.kind === "recover") previous.controller.abort();
+    if (!retry) this.update({ ...this.state, status: "leaving" });
+    return pending;
   }
 
   private async confirmLeave(
@@ -152,7 +155,7 @@ export class Room implements RoomHandle {
     for (;;) {
       try {
         if (reconnect) {
-          this.session = await this.attempt.connect({ recoverForLeave: true });
+          this.session = await this.attempt.connect({ intent: "leave" });
           if (this.session.memberId !== this.memberId) throw new SfuError("BAD_REQUEST");
           this.observe(this.session);
           reconnect = false;
@@ -174,14 +177,13 @@ export class Room implements RoomHandle {
         return reply.body.reason;
       } catch (error) {
         this.session.channel.close();
-        if (error instanceof SfuError && error.code === "MEMBER_ENDED") return undefined;
+        if (!(error instanceof SfuError)) throw error;
+        if (error.code === "MEMBER_ENDED") return undefined;
         const needsLookup =
-          error instanceof SfuError &&
-          (error.code === "STALE_GENERATION" || error.code === "JOIN_OUTCOME_UNKNOWN");
+          error.code === "STALE_GENERATION" || error.code === "JOIN_OUTCOME_UNKNOWN";
         if (!needsLookup && !isRetryable(error)) throw error;
         reconnect = true;
-        const minimum = error instanceof SfuError ? (error.retryAfterMs ?? 0) : 0;
-        await sleep(Math.max(250, minimum));
+        await sleep(Math.max(250, error.retryAfterMs ?? 0));
       }
     }
   }
