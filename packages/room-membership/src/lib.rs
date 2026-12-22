@@ -1,1 +1,136 @@
+use uuid::Uuid;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndReason {
+    Left,
+    RecoveryExpired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Participation {
+    Pending,
+    Canceled,
+    Active {
+        member: Uuid,
+        owner: u64,
+        deadline: Option<u64>,
+    },
+    Ended {
+        member: Uuid,
+        reason: EndReason,
+    },
+}
+#[derive(Debug, Clone, Copy)]
+pub enum Command {
+    Join { candidate: Uuid, socket: u64 },
+    Cancel { socket: u64 },
+    Disconnect { socket: u64, at: u64 },
+    Leave { socket: u64 },
+    Expire { now: u64 },
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Admitted(Uuid),
+    Canceled,
+    StaleOwner,
+    Ended(EndReason),
+    AlreadyEnded(EndReason),
+    Disconnected,
+    Unchanged,
+}
+
+impl Participation {
+    pub fn member(self) -> Option<Uuid> {
+        match self {
+            Self::Active { member, .. } | Self::Ended { member, .. } => Some(member),
+            _ => None,
+        }
+    }
+    pub fn owner(self) -> Option<u64> {
+        match self {
+            Self::Active { owner, .. } => Some(owner),
+            _ => None,
+        }
+    }
+    pub fn deadline(self) -> Option<u64> {
+        match self {
+            Self::Active { deadline, .. } => deadline,
+            _ => None,
+        }
+    }
+    pub fn reason(self) -> Option<EndReason> {
+        match self {
+            Self::Ended { reason, .. } => Some(reason),
+            _ => None,
+        }
+    }
+    pub fn decide(self, command: Command) -> (Self, Outcome) {
+        use Command::*;
+        use Participation::*;
+        match (self, command) {
+            (Canceled, _) => (self, Outcome::Canceled),
+            (Ended { reason, .. }, _) => (self, Outcome::AlreadyEnded(reason)),
+            (Pending, Cancel { .. }) => (Canceled, Outcome::Canceled),
+            (
+                Pending,
+                Join {
+                    candidate: member,
+                    socket: owner,
+                },
+            )
+            | (Active { member, .. }, Join { socket: owner, .. } | Cancel { socket: owner }) => (
+                Active {
+                    member,
+                    owner,
+                    deadline: None,
+                },
+                Outcome::Admitted(member),
+            ),
+            (
+                Active {
+                    member,
+                    owner,
+                    deadline: None,
+                },
+                Disconnect { socket, at },
+            ) if owner == socket => (
+                Active {
+                    member,
+                    owner,
+                    deadline: Some((at / 1000 * 1000).saturating_add(60000)),
+                },
+                Outcome::Disconnected,
+            ),
+            (
+                Active {
+                    member,
+                    owner,
+                    deadline: None,
+                },
+                Leave { socket },
+            ) if owner == socket => (
+                Ended {
+                    member,
+                    reason: EndReason::Left,
+                },
+                Outcome::Ended(EndReason::Left),
+            ),
+            (
+                Active {
+                    member,
+                    deadline: Some(until),
+                    ..
+                },
+                Expire { now },
+            ) if now >= until => (
+                Ended {
+                    member,
+                    reason: EndReason::RecoveryExpired,
+                },
+                Outcome::Ended(EndReason::RecoveryExpired),
+            ),
+            (_, Leave { .. } | Disconnect { .. }) => (self, Outcome::StaleOwner),
+            (_, Expire { .. }) => (self, Outcome::Unchanged),
+        }
+    }
+}
