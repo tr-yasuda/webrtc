@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "allowImportingTsExtensions": false
+  },
+  "include": ["src/**/*.ts", "vitest.config.ts"]
+}

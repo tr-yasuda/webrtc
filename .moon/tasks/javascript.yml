@@ -1,0 +1,8 @@
+inheritedBy:
+  languages: [javascript, typescript]
+
+tasks:
+  lint:
+    command: pnpm run lint
+  format:
+    command: pnpm run fmt:check

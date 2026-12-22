@@ -1,0 +1,9 @@
+language: typescript
+layer: tool
+
+tasks:
+  install-tools:
+    command: cargo install --config .cargo/config.toml --locked cargo-fuzz@0.13.2 cargo-nextest@0.9.151
+  check:
+    command: noop
+    deps: [typecheck, lint, format]

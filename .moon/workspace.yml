@@ -3,4 +3,11 @@ vcs:
   defaultBranch: main
 
 projects:
-  spec: spec
+  sources:
+    workspace: '.'
+    spec: spec
+    e2e: e2e
+    fuzz: fuzz
+  globs:
+    - 'apps/*'
+    - 'packages/*'

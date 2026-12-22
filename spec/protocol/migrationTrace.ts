@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 export type MigrationSnapshot = {
-  bounds: { members: number; publications: number; subscriptions: number; sections: number; bytes: number };
+  bounds: {
+    members: number;
+    publications: number;
+    subscriptions: number;
+    sections: number;
+    bytes: number;
+  };
   publishers: number[];
   owners: number[];
   current: number;

@@ -1,0 +1,11 @@
+language: rust
+layer: application
+
+tasks:
+  build:
+    command: cargo build --locked
+  test:
+    command: cargo nextest run --locked
+  check:
+    command: noop
+    deps: [format, lint, build, test]

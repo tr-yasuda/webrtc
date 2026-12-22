@@ -1,0 +1,8 @@
+inheritedBy:
+  language: rust
+
+tasks:
+  format:
+    command: cargo fmt --check
+  lint:
+    command: cargo clippy --all-targets --locked -- -D warnings

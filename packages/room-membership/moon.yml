@@ -1,0 +1,12 @@
+language: rust
+layer: library
+
+dependsOn:
+  - id: spec
+    scope: development
+
+tasks:
+  test:
+    deps: [spec:join-traces]
+    env:
+      JOIN_TRACES: '$workspaceRoot/.cache/traces'

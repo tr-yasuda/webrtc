@@ -1,41 +1,129 @@
+language: typescript
+layer: library
+
+env:
+  QUINT_HOME: '$workspaceRoot/spec/.cache/.quint'
+
 tasks:
-  install:
-    command: pnpm install --frozen-lockfile --ignore-scripts
-
-  types:
-    command: pnpm exec tsc
-    deps: [install]
-
   protocol:
-    command: bash scripts/protocol.sh
-    deps: [types]
+    command: pnpm run protocol
+    deps: [typecheck]
 
   scenarios:
-    deps: [install]
-    script: |
-      set -e
-      for suite in quint/*Tests.qnt; do
-        pnpm exec quint test "$suite" --backend=typescript --max-samples=1
-      done
+    command: pnpm run scenarios
 
   lean:
     command: lake build
 
+  unit:
+    command: pnpm test
+
   test:
     command: noop
-    deps: [protocol, scenarios, lean]
+    deps: [unit, protocol, scenarios, lean]
+
+  verify-sfu:
+    command: quint verify quint/sfu.qnt --backend=veil
+
+  verify-replay:
+    command: quint verify quint/replay.qnt --backend=veil
+
+  verify-reconnect:
+    command: quint verify quint/reconnect.qnt --backend=veil --temporal=reclaimed
+
+  verify-ownership:
+    command: quint verify quint/ownership.qnt --backend=veil --temporal=released
+
+  verify-authority:
+    command: quint verify quint/authority.qnt --backend=veil
+
+  verify-signaling:
+    command: quint verify quint/signaling.qnt --backend=veil
+
+  verify-recoveryWindow:
+    command: quint verify quint/recoveryWindow.qnt --backend=veil
+
+  verify-joinOutcome:
+    command: quint verify quint/joinOutcome.qnt --backend=veil
+
+  verify-joinSession:
+    command: quint verify quint/joinSession.qnt --backend=veil --temporal=canExit
+
+  verify-sessionRestart:
+    command: quint verify quint/sessionRestart.qnt --backend=veil
+
+  verify-playback:
+    command: quint verify quint/playback.qnt --backend=veil
+
+  verify-egress:
+    command: quint verify quint/egress.qnt --backend=veil
+
+  verify-keys:
+    command: quint verify quint/keys.qnt --backend=veil
+
+  verify-keyCache:
+    command: quint verify quint/keyCache.qnt --backend=veil
+
+  verify-evacuation:
+    command: quint verify quint/evacuation.qnt --backend=veil --init=start --temporal=completes
 
   models:
-    command: bash scripts/models.sh
-    deps: [install]
+    command: noop
+    deps:
+      - verify-sfu
+      - verify-replay
+      - verify-reconnect
+      - verify-ownership
+      - verify-authority
+      - verify-signaling
+      - verify-recoveryWindow
+      - verify-joinOutcome
+      - verify-joinSession
+      - verify-sessionRestart
+      - verify-playback
+      - verify-egress
+      - verify-keys
+      - verify-keyCache
+      - verify-evacuation
+    options:
+      runDepsInParallel: false
+
+  prove-loopback:
+    command: quint verify quint/sfu.qnt --backend=veil --invariant=noLoopback --proofs=proofs/Loopback.lean
+
+  prove-departure:
+    command: quint verify quint/reconnect.qnt --backend=veil --invariant=departed --proofs=proofs/Departure.lean
+
+  prove-microphone:
+    command: quint verify quint/reconnect.qnt --backend=veil --invariant=microphone --proofs=proofs/Microphone.lean
+
+  prove-recorded:
+    command: quint verify quint/authority.qnt --backend=veil --invariant=recorded --proofs=proofs/Recorded.lean
+
+  prove-egress:
+    command: quint verify quint/egress.qnt --backend=veil --invariant=egressSafe --proofs=proofs/Egress.lean
+
+  prove-joinSession:
+    command: quint verify quint/joinSession.qnt --backend=veil --invariant=uniqueMember --proofs=proofs/JoinSession.lean
 
   proofs:
-    command: bash scripts/proofs.sh
-    deps: [install]
+    command: noop
+    deps:
+      - prove-loopback
+      - prove-departure
+      - prove-microphone
+      - prove-recorded
+      - prove-egress
+      - prove-joinSession
+    options:
+      runDepsInParallel: false
 
   check:
     command: noop
-    deps: [test, models, proofs]
+    deps: [lint, format, test, models, proofs]
     options:
       # models と proofs は同じ Lean 作業領域に書き込むため、並行実行しない。
       runDepsInParallel: false
+
+  join-traces:
+    command: pnpm run join-traces $workspaceRoot/.cache/traces

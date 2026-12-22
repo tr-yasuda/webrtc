@@ -168,3 +168,6 @@ target/
 # Quint and Lean
 /spec/_apalache-out/
 /spec/.lake/
+
+/fuzz/artifacts/
+/fuzz/corpus/

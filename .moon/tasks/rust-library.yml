@@ -1,0 +1,12 @@
+inheritedBy:
+  language: rust
+  layer: library
+
+tasks:
+  test:
+    command: cargo nextest run --locked
+  doctest:
+    command: cargo test --locked --doc
+  check:
+    command: noop
+    deps: [format, lint, test, doctest]

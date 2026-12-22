@@ -1,0 +1,20 @@
+{
+  "name": "webrtc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tsgo": "tsc",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "test": "vitest run",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

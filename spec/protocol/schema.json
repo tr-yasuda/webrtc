@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SFU signaling v1 and REST payloads",
+  "title": "WebRTC session signaling v1 and REST payloads",
   "oneOf": [{"$ref": "#/$defs/ClientMessage"}, {"$ref": "#/$defs/ServerMessage"}],
   "$defs": {
     "Id": {"$ref": "shared/identifiers.schema.json#/$defs/Id"},

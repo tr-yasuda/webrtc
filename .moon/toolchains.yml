@@ -1,0 +1,5 @@
+rust: {}
+javascript:
+  packageManager: pnpm
+node: {}
+pnpm: {}

@@ -1,0 +1,13 @@
+diff --git a/dist/src/download.js b/dist/src/download.js
+index 19775b33928d37a1c4799480e499119a27d5f82511c6ceb69034c41fdccafc7f..c52433cc20de5366609d53444d0113730a27caa3dcdde5a9f669300283b07a3e 100644
+--- a/dist/src/download.js
++++ b/dist/src/download.js
+@@ -123,7 +123,7 @@ async function downloadAndUnpack(url, distDir, entry, expectedSha256) {
+         }
+         try {
+             fs_1.default.mkdirSync(unpackDir);
+-            await (0, promises_1.pipeline)(fs_1.default.createReadStream(archive), tar.extract({ cwd: unpackDir, strict: true }));
++            await tar.extract({ file: archive, cwd: unpackDir, strict: true });
+         }
+         catch (error) {
+             return (0, either_1.left)(`Error unpacking ${url}: ${error}`);
