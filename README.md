@@ -11,6 +11,14 @@ x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flak
 nix develop path:./nix
 ```
 
+開発シェルに入ったら、リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。
+
+```sh
+moon run spec:check
+```
+
+[moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification.md) に個別のコマンドをまとめています。
+
 このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。
 `path:./nix` を指定すると、Nix は Git を介さずに設定を読み込みます。
@@ -44,13 +52,3 @@ nix flake check --all-systems path:./nix
 ```
 
 開発シェルに入り直し、各ツールのバージョンと動作を確認してから `nix/flake.lock` をコミットします。
-
-## 仕様を検査する
-
-リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。[moon](spec/moon.yml) が依存関係をインストールし、通信仕様、Quint、Lean の検査を実行します。
-
-```sh
-nix develop path:./nix -c moon run spec:check
-```
-
-開発シェルでは `moon run spec:test` で型、通信仕様、Quint の固定テストと Lean のビルドを確認できます。状態探索と証明を個別に実行する方法は [検査手順](spec/verification.md) を参照してください。

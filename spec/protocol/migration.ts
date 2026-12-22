@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readSnapshot } from "./migrationTrace.ts";
+import { readSnapshot, type MigrationSnapshot } from "./migrationTrace.ts";
 import { validate } from "./registry.ts";
 import snapshotSchema from "./signaling/snapshot.schema.json" with { type: "json" };
 import negotiation from "./signaling/negotiation.schema.json" with { type: "json" };
 
-export function checkMigration(path: string) {
-  const model = readSnapshot(path);
+function checkLimits(model: MigrationSnapshot) {
   const { bounds } = model;
   const fields = snapshotSchema.$defs.Snapshot.properties;
   assert.equal(fields.members.maxItems, bounds.members);
@@ -17,7 +16,9 @@ export function checkMigration(path: string) {
   assert.equal(request.bindings.maxItems, bounds.sections);
   assert.equal(request.sdp.maxLength, bounds.bytes);
   assert.equal(negotiation.$defs.NegotiationOfferResult.properties.body.properties.sdp.maxLength, bounds.bytes);
+}
 
+function migrationMessages(model: MigrationSnapshot) {
   const connections = new Map<number, string>();
   function connection(key: number): string {
     const existing = connections.get(key);
@@ -62,12 +63,21 @@ export function checkMigration(path: string) {
     type: "response", op: offer.op, requestId: offer.requestId, status: "ok",
     body: { connectionId: current, negotiationId: body.negotiationId, sdp: "x".repeat(181907) },
   };
+  return { event, offer, answer };
+}
+
+export function checkMigration(path: string) {
+  const model = readSnapshot(path);
+  checkLimits(model);
+  const { event, offer, answer } = migrationMessages(model);
   validate("ServerMessage", event);
   validate("ClientMessage", offer);
   validate("ServerMessage", answer);
   for (const message of [event, offer, answer]) {
-    assert.ok(Buffer.byteLength(JSON.stringify(message)) <= bounds.bytes, message.op);
+    const bytes = Buffer.byteLength(JSON.stringify(message));
+    assert.ok(bytes <= model.bounds.bytes, `${message.op}: ${bytes} bytes exceeds ${model.bounds.bytes}`);
   }
-  snapshot.routes.push({ ...snapshot.routes[0], routeId: randomUUID() });
-  validate("Snapshot", snapshot, false);
+  const { routes } = event.body;
+  const extra = { ...routes[0], routeId: randomUUID() };
+  validate("Snapshot", { ...event.body, routes: [...routes, extra] }, false);
 }

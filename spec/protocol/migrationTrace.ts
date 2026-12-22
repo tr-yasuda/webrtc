@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-type Snapshot = {
+export type MigrationSnapshot = {
   bounds: { members: number; publications: number; subscriptions: number; sections: number; bytes: number };
   publishers: number[];
   owners: number[];
@@ -11,7 +11,7 @@ type Snapshot = {
   bindings: number[];
 };
 
-export function readSnapshot(path: string): Snapshot {
+export function readSnapshot(path: string): MigrationSnapshot {
   const trace = JSON.parse(readFileSync(path, "utf8"), (_, value) => {
     if (value && typeof value === "object" && "#bigint" in value) {
       const n = Number(value["#bigint"]);

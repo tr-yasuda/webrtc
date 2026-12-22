@@ -5,9 +5,9 @@ import root from "./schema.json" with { type: "json" };
 
 const base = new URL("schema.json", import.meta.url);
 const validator = new Ajv2020({ strict: true });
-const entries = new Map<string, string>();
+const definitions: Record<string, unknown> = root.$defs;
 
-export function documents(suffix: string): string[] {
+export function documents(suffix: "schema" | "examples"): string[] {
   return globSync(`**/*.${suffix}.json`, { cwd: import.meta.dirname }).sort();
 }
 
@@ -18,16 +18,13 @@ export function readDocument(file: string) {
 for (const file of documents("schema")) {
   const schema = readDocument(file);
   for (const name of Object.keys(schema.$defs)) {
-    assert(!entries.has(name), `Duplicate definition: ${name}`);
-    entries.set(name, `${file}#/$defs/${name}`);
+    const expected = { $ref: `${file}#/$defs/${name}` };
+    assert.deepEqual(definitions[name], expected, `Check schema.json entry for ${name} in ${file}`);
   }
   validator.addSchema(schema, new URL(file, base).href);
 }
 
 validator.addSchema(root, base.href);
-for (const [name, ref] of entries) {
-  assert.deepEqual(root.$defs[name as keyof typeof root.$defs], { $ref: ref }, name);
-}
 for (const name of Object.keys(root.$defs)) {
   assert.ok(validator.getSchema(`${base.href}#/$defs/${name}`), name);
 }
@@ -36,7 +33,10 @@ export function validate(name: string, value: unknown, valid = true, label = nam
   const check = validator.getSchema(`${base.href}#/$defs/${name}`);
   assert.ok(check, name);
   const accepted = check(value);
-  assert.equal(accepted, valid, `${label}: ${validator.errorsText(check.errors)}`);
+  if (accepted !== valid) {
+    const reason = accepted ? "expected rejection" : validator.errorsText(check.errors);
+    assert.fail(`${label}: ${reason}`);
+  }
   if (valid && (name === "ClientMessage" || name === "ServerMessage")) {
     assert.ok(validator.validate(base.href, value), label);
   }

@@ -1,14 +1,23 @@
 # 形式仕様の検査
 
-次のコマンドをリポジトリのルートで実行する。
+[開発シェル](../README.md#開発環境) でリポジトリのルートから実行する。
 
 ```sh
-nix develop path:./nix -c moon run spec:check
+moon run spec:check
 ```
 
-[spec:protocol](moon.yml) は TypeScript の型と [JSON Schema の定義・受理・拒否例](protocol/check.ts) を検査する。[Quint の並行移行モデル](quint/migrationSnapshot.qnt) が出力した経路と binding を使い、[TypeScript](protocol/migration.ts) が Schema の上限と JSON の UTF-8 バイト数を検査する。
+[moon のタスク](moon.yml) は、変更した箇所に合わせて個別に実行できる。
 
-開発シェルで `moon run spec:test` を実行すると、通信仕様、Lean のビルド、Quint の固定テストを並行して検査する。`spec:check` はその後に状態探索（`spec:models`）と証明（`spec:proofs`）を順に実行する。Veil の作業領域を共有するため、両タスクを手動で並行実行しない。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
+| コマンド | 検査する内容 |
+|---|---|
+| `moon run spec:protocol` | TypeScript の型、[通信仕様と検査例](protocol/check.ts)、[並行移行](quint/migrationSnapshot.qnt) の [JSON サイズ](protocol/migration.ts) |
+| `moon run spec:scenarios` | Quint の固定シナリオと境界テスト |
+| `moon run spec:lean` | Lean のビルド |
+| `moon run spec:test` | 上の 3 タスクを並行して実行 |
+| `moon run spec:models` | Veil による状態探索と時間に関する性質の検査 |
+| `moon run spec:proofs` | Quint の遷移を使う Lean の証明 |
+
+`spec:check` は `spec:test`、`spec:models`、`spec:proofs` の順に実行する。後の 2 タスクは Veil の作業領域を共有するため、手動でも並行実行を避ける。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
 
 各モデルで `No violation found`、各証明で `Every proof checks` が出て最後まで成功したことを確認する。途中終了した場合は、最初のエラーと、反例があれば初期状態からの操作列を調べる。シナリオは固定した操作列なので、各列を一度ずつ実行する。
 
