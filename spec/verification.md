@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile --ignore-scripts
 bash check.sh
 ```
 
-[check.sh](check.sh) は [JSON Schema の 76 定義と受理・拒否例 38 件](protocol/check.mjs) と [並行移行時の経路数・SDP サイズ](protocol/migration.mjs) を検査し、Lean の抽象モデルをビルドし、Quint のシナリオ、Veil による状態探索と時間に関する性質の検査、Quint の遷移を直接使う Lean の証明を実行する。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
+[check.sh](check.sh) は TypeScript の型と [JSON Schema の定義・受理・拒否例](protocol/check.ts) を検査する。[Quint の並行移行モデル](quint/migrationSnapshot.qnt) が出力した経路と binding を使い、[TypeScript](protocol/migration.ts) が Schema の上限と JSON の UTF-8 バイト数を検査する。続いて Lean の抽象モデルをビルドし、Quint のシナリオ、Veil による状態探索と時間に関する性質の検査、Quint の遷移を直接使う Lean の証明を実行する。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
 
 各モデルで `No violation found`、各証明で `Every proof checks` が出て最後まで成功したことを確認する。途中終了した場合は、最初のエラーと、反例があれば初期状態からの操作列を調べる。シナリオは固定した操作列なので、各列を一度ずつ実行する。
 

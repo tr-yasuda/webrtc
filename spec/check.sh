@@ -3,7 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export QUINT_HOME="$PWD/.cache/.quint"
 
-node protocol/check.mjs
+pnpm exec tsc
+trace=$(mktemp)
+trap 'rm -f "$trace"' EXIT
+pnpm exec quint run quint/migrationSnapshot.qnt --backend=typescript --max-steps=0 \
+  --max-samples=1 --out-itf="$trace" --verbosity=0
+node protocol/check.ts "$trace"
 lake build
 for suite in quint/scenarios.qnt quint/*Tests.qnt; do
   pnpm exec quint test "$suite" --backend=typescript --max-samples=1

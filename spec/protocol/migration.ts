@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readSnapshot } from "./migrationTrace.ts";
+import schema from "./schema.json" with { type: "json" };
+
+export function checkMigration(
+  validate: (name: string, value: unknown, valid?: boolean) => void,
+  path: string,
+) {
+  const defs = schema.$defs;
+  const model = readSnapshot(path);
+  const { bounds } = model;
+  const fields = defs.Snapshot.properties;
+  assert.equal(fields.members.maxItems, bounds.members);
+  assert.equal(fields.publications.maxItems, bounds.publications);
+  assert.equal(fields.subscriptions.maxItems, bounds.subscriptions);
+  assert.equal(fields.routes.maxItems, model.routes.length);
+  const request = defs.NegotiationOfferRequest.properties.body.properties;
+  assert.equal(request.bindings.maxItems, bounds.sections);
+  assert.equal(request.sdp.maxLength, bounds.bytes);
+  assert.equal(defs.NegotiationOfferResult.properties.body.properties.sdp.maxLength, bounds.bytes);
+
+  const connections = new Map<number, string>();
+  function connection(key: number): string {
+    const existing = connections.get(key);
+    if (existing) return existing;
+    const id = randomUUID();
+    connections.set(key, id);
+    return id;
+  }
+  const viewer = randomUUID();
+  const current = connection(model.current);
+  const members = new Map(model.publishers.map(key => [key, randomUUID()]));
+  const publications = model.owners.map(owner => ({
+    memberId: members.get(owner), publicationId: randomUUID(),
+    kind: "video", source: "camera", muted: false, mediaStatus: "flowing",
+  }));
+  const subscriptions = publications.map(({ publicationId }) => ({ publicationId, subscriptionId: randomUUID() }));
+  const routes = model.routes.map(({ subscription, publisher, subscriber, phase }) => ({
+    routeId: randomUUID(), subscriptionId: subscriptions[subscription].subscriptionId,
+    publisherConnectionId: connection(publisher), subscriberConnectionId: connection(subscriber),
+    phase, mediaStatus: "flowing",
+  }));
+  const snapshot = {
+    revision: 2,
+    self: { memberId: viewer, status: "active", generation: 1, resumeUntil: null },
+    permissions: { publish: false, subscribe: true },
+    members: [viewer, ...members.values()], publications, subscriptions, routes,
+    placement: "active",
+    connections: [
+      { connectionId: current, generation: 1, attemptId: randomUUID(), phase: "active", purpose: "initial" },
+      { connectionId: connection(model.candidate), generation: 2, attemptId: randomUUID(),
+        phase: "preparing", purpose: "migration", expiresAt: 100, iceServers: [] },
+    ],
+  };
+  const event = { type: "event", op: "session.snapshot", body: snapshot };
+  const bindings = model.bindings.map((index, mid) => ({
+    routeId: routes[index].routeId, subscriptionId: routes[index].subscriptionId, mid: String(mid),
+  }));
+  // Chrome 159 message lengths from acceptance.md. SDP parsing belongs to the WebRTC adapter.
+  const body = { connectionId: current, negotiationId: randomUUID(), bindings, sdp: "x".repeat(160287) };
+  const offer = { type: "request", op: "negotiation.offer", requestId: randomUUID(), body };
+  const answer = {
+    type: "response", op: offer.op, requestId: offer.requestId, status: "ok",
+    body: { connectionId: current, negotiationId: body.negotiationId, sdp: "x".repeat(181907) },
+  };
+  validate("ServerMessage", event);
+  validate("ClientMessage", offer);
+  validate("ServerMessage", answer);
+  for (const message of [event, offer, answer]) {
+    assert.ok(Buffer.byteLength(JSON.stringify(message)) <= bounds.bytes, message.op);
+  }
+  snapshot.routes.push({ ...snapshot.routes[0], routeId: randomUUID() });
+  validate("Snapshot", snapshot, false);
+}

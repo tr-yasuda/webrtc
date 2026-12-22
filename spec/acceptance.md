@@ -39,7 +39,7 @@ Node.js 26.15.0、jose 6.3.1 で、[接続許可](auth.md)の join 用 ES256 JWT
 
 ### 移行中の SDP サイズ
 
-Chrome 159 の二つの PeerConnection で BUNDLE と VP8/RTX を使い、受信 64 本の交渉後に候補 64 本を追加した。128 本とも recvonly が成立した回の offer は 160,287 文字、answer は 181,907 文字で、いずれも v1 の JSON Schema を通った。[回帰検査](protocol/migration.mjs)では同程度の長さでメッセージを組み立てている。Chrome 同士の SDP 交渉とメッセージのサイズを確認した範囲で、SFU による 128 本の転送性能は含まない。
+Chrome 159 の二つの PeerConnection で BUNDLE と VP8/RTX を使い、受信 64 本の交渉後に候補 64 本を追加した。128 本とも recvonly が成立した回の offer は 160,287 文字、answer は 181,907 文字で、いずれも v1 の JSON Schema を通った。[回帰検査](protocol/migration.ts)では同程度の長さでメッセージを組み立てている。Chrome 同士の SDP 交渉とメッセージのサイズを確認した範囲で、SFU による 128 本の転送性能は含まない。
 
 ### 比較用 SFU のメディア
 
