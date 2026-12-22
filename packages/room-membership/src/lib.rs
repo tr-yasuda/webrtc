@@ -70,6 +70,22 @@ impl Participation {
         match (self, command) {
             (Canceled, _) => (self, Outcome::Canceled),
             (Ended { reason, .. }, _) => (self, Outcome::AlreadyEnded(reason)),
+            (Active { owner, .. }, Join { socket, .. } | Cancel { socket }) if socket < owner => {
+                (self, Outcome::StaleOwner)
+            }
+            (
+                Active {
+                    member, deadline, ..
+                },
+                Cancel { socket },
+            ) => (
+                Active {
+                    member,
+                    owner: socket,
+                    deadline,
+                },
+                Outcome::Admitted(member),
+            ),
             (Pending, Cancel { .. }) => (Canceled, Outcome::Canceled),
             (
                 Pending,
@@ -78,7 +94,7 @@ impl Participation {
                     socket: owner,
                 },
             )
-            | (Active { member, .. }, Join { socket: owner, .. } | Cancel { socket: owner }) => (
+            | (Active { member, .. }, Join { socket: owner, .. }) => (
                 Active {
                     member,
                     owner,
@@ -101,14 +117,7 @@ impl Participation {
                 },
                 Outcome::Disconnected,
             ),
-            (
-                Active {
-                    member,
-                    owner,
-                    deadline: None,
-                },
-                Leave { socket },
-            ) if owner == socket => (
+            (Active { member, owner, .. }, Leave { socket }) if owner == socket => (
                 Ended {
                     member,
                     reason: EndReason::Left,
@@ -149,6 +158,26 @@ mod tests {
         fn replay_never_replaces_a_member_or_reopens_a_terminal_attempt(actions in prop::collection::vec(any::<u8>(),1..129)){
             sequence::check(&actions)
         }
+    }
+
+    #[test]
+    fn exit_lookup_preserves_the_deadline_until_leave_commits() {
+        let member = Uuid::new_v4();
+        let lost = Participation::Active {
+            member,
+            owner: 1,
+            deadline: Some(61000),
+        };
+        let (lookup, _) = lost.decide(Command::Cancel { socket: 2 });
+        assert_eq!(lookup.deadline(), Some(61000));
+        assert_eq!(
+            lookup.decide(Command::Leave { socket: 2 }).0.reason(),
+            Some(EndReason::Left)
+        );
+        assert_eq!(
+            lookup.decide(Command::Expire { now: 61000 }).0.reason(),
+            Some(EndReason::RecoveryExpired)
+        );
     }
 
     #[test]

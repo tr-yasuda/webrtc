@@ -14,6 +14,9 @@ module clientState {
     else if (not(publishing) and t.paused) "paused.bandwidth"
     else if (not(t.flowing)) "waiting.connecting"
     else if (publishing) "sending" else if (t.received) "receiving" else "waiting.connecting"
+  pure def acceptRoster(currentRevision: int, revision: int, currentSocket: bool, leaving: bool): bool =
+    currentSocket and not(leaving) and revision > currentRevision
+
   pure def notify(watchers: Set[int], registering: Set[int], stopped: Set[int],
       changed: bool): Set[int] =
     (if (changed) watchers.union(registering) else registering).exclude(stopped)

@@ -49,6 +49,9 @@ tasks:
   verify-joinSession:
     command: quint verify quint/joinSession.qnt --backend=veil --temporal=canExit
 
+  verify-sessionRestart:
+    command: quint verify quint/sessionRestart.qnt --backend=veil
+
   verify-playback:
     command: quint verify quint/playback.qnt --backend=veil
 
@@ -76,6 +79,7 @@ tasks:
       - verify-recoveryWindow
       - verify-joinOutcome
       - verify-joinSession
+      - verify-sessionRestart
       - verify-playback
       - verify-egress
       - verify-keys

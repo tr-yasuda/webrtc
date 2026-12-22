@@ -34,3 +34,4 @@ moon run :check
 | [SDK の配布物と入退室の結合試験](e2e/moon.yml) | `moon run e2e:check` |
 
 `moon run e2e:session` は etcd と session-server をローカルで起動し、入室の取消や応答を失った後の再送を検査します。Chrome がある場合は `moon run e2e:browser` でブラウザーからの入退室も確認できます。
+PATH に `google-chrome` がない場合は、環境変数 `CHROME` に実行ファイルの絶対パスを指定します。
