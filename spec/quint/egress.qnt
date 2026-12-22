@@ -30,8 +30,7 @@ module egress {
     canIssue(candidate, until),
     s' = withRoute(candidate, selected(candidate).with("issuedUntil", until))
   }
-  // Grants can be delivered after a controller crash or after issuance is frozen.
-  // Their absolute expiry is never recomputed from the delivery time.
+  // 発行を止めた後にも許可が届く。到着時点から期限を計算し直すと、停止後まで送出できてしまう。
   action receiveGrant(candidate: bool, until: int): bool = {
     val r = selected(candidate)
     all {
@@ -39,7 +38,7 @@ module egress {
       s' = withRoute(candidate, r.with("installedUntil", until))
     }
   }
-  // Closing freezes both durable issuedUntil values in the same authority record.
+  // 停止開始時に、現経路と候補の許可期限を同じ取引で確定する。
   action beginStop = all {
     s.online, not(s.closing), s' = s.with("closing", true)
   }
@@ -51,8 +50,7 @@ module egress {
     s.online, selected(candidate).stopped, not(selected(candidate).stopObserved),
     s' = withRoute(candidate, selected(candidate).with("stopObserved", true))
   }
-  // The shared reference time abstracts a conservative upper bound at the SFU
-  // for sending and a conservative lower bound at the controller for expiry.
+  // 共通の時刻は、送出時には SFU の時計の上限、失効判定時には管理側の時計の下限を表す。
   pure def confirmed(r: Route, now: int): bool = r.stopObserved or r.issuedUntil <= now
   val stopConfirmed = confirmed(s.old, s.now) and confirmed(s.candidate, s.now)
   action finishStop = all {

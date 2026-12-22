@@ -1,5 +1,5 @@
 module deadlines {
-  // Monotone milliseconds for relative time, UTC milliseconds for cross-host checks.
+  // 時間差には単調時計、ホストをまたぐ比較には UTC を使う。どちらも単位はミリ秒。
   pure val prepareMs = 15000
   pure val recoveryMs = 60000
   pure val joinLookupMs = 120000

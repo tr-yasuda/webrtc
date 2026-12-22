@@ -1,6 +1,6 @@
 module keyCache {
-  // One cache and one issuer; response content is fixed at flight start.
-  // Time units preserve the order of cooldown, cache expiry and prepublication.
+  // 発行元とキャッシュは各 1 つ。応答内容は取得開始時点で決まる。
+  // 時間を縮めても再取得の待機、キャッシュ失効、新鍵の事前公開の順序は保つ。
   pure val oldKey = 0
   pure val newKey = 1
   pure val lookups = Set(oldKey, newKey, 2, 3)

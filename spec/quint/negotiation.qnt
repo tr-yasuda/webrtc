@@ -11,7 +11,7 @@ module negotiation {
     val bound = sections.filter(s => s.active)
     bound.map(s => (s.publishing, s.target)).size() == bound.size(),
   }
-  // target is the publication or route ID. -1 represents no binding.
+  // target は公開 ID または経路 ID。割り当てのない場合は -1 とする。
   pure def valid(s: Section, history: Set[Section], authorized: Set[(bool,int,str)]): bool =
     if (not(s.active)) s.target == -1 and Set("audio", "video").contains(s.kind)
     else all {

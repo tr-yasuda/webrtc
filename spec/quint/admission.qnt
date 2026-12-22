@@ -1,6 +1,5 @@
 module admission {
-  // Signature, algorithm, issuer, audience and proof of possession are checked
-  // by the verifier. The model receives their result, never credentials.
+  // 署名方式、署名、発行元、宛先、提示鍵の照合は検証器が担う。モデルには判定結果だけを渡す。
   type Grant = {
     verified: bool, tenant: int, room: int, member: int,
     session: int, canResume: bool, expires: int

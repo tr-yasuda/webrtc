@@ -15,7 +15,7 @@ module placement {
     }
   }
 
-  // This model has only planned moves. A recovery is modeled in reconnect.
+  // 計画移行だけを扱う。障害からの復旧は reconnect で検査する。
   action resume(n: int): bool = {
     val canceled = m.pending.intersect(onNode(h, n))
     all {
@@ -30,7 +30,7 @@ module placement {
          else h.with("pendingB", h.pendingB - 1),
     p' = p, m' = m,
   }
-  // The failed boot has been isolated. Canceled candidates on surviving nodes still count.
+  // 故障したプロセスは隔離済み。稼働中のノードでは取り消した候補も回収まで容量に数える。
   action lose(n: int): bool = all {
     not(h.down.contains(n)),
     h' = { ...without(h, onNode(h, n)),

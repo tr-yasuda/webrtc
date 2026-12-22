@@ -4,7 +4,7 @@ module evacuation {
   import placement.* from "./placement"
   import migration.* from "./migration"
 
-  // The retiring node has at most two connections. Node 1 has room for all three.
+  // 退避先のノード 1 に全員が収まる場合に限って退避完了を検査する。
   action start = {
     nondet source = members.powerset().oneOf()
     nondet silent = Set(true, false).oneOf()

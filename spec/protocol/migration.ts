@@ -56,7 +56,7 @@ function migrationMessages(model: MigrationSnapshot) {
   const bindings = model.bindings.map((index, mid) => ({
     routeId: routes[index].routeId, subscriptionId: routes[index].subscriptionId, mid: String(mid),
   }));
-  // Chrome 159 message lengths from acceptance.md. SDP parsing belongs to the WebRTC adapter.
+  // SDP は acceptance.md の Chrome 159 での実測長に合わせる。構文は WebRTC アダプターで検査する。
   const body = { connectionId: current, negotiationId: randomUUID(), bindings, sdp: "x".repeat(160287) };
   const offer = { type: "request", op: "negotiation.offer", requestId: randomUUID(), body };
   const answer = {

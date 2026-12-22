@@ -1,8 +1,7 @@
 module reconnect {
   import admission.* from "./admission"
 
-  // Two requests race to replace the same connection. IDs include the attempt,
-  // so a timed-out attempt cannot be confused with a later one.
+  // 同じ接続を置き換える 2 件の要求が競合する。期限切れの要求と再試行は別の ID で区別する。
   pure val requests = Set(1, 2)
   pure val none = -1
   type Session = {
@@ -25,7 +24,7 @@ module reconnect {
     s' = s.with("checked", s.checked.union(Set(i)))
   }
 
-  // A local check may be stale by the time the Room owner receives the request.
+  // 端末での検査後、Room の管理者に届くまでに許可が失効しうる。
   def reservable(i: int): bool = all {
     s.checked.contains(i), admissible(i, original), s.candidate == none, s.allocated.size() < 2
   }
@@ -55,7 +54,7 @@ module reconnect {
   action mute = all {
     s.joined, not(s.muted), s' = { ...s, muted: true, sending: false }
   }
-  // The user's choice takes effect locally even if Leave cannot reach the Room.
+  // 退出要求が Room に届かなくても、本人の停止操作は端末で直ちに反映する。
   action exitOffline = all {
     s.joined, not(s.exited),
     s' = { ...s, exited: true, sending: false, grace: if (s.grace > 0) s.grace else 2 }

@@ -1,6 +1,5 @@
 module playback {
-  // Route IDs stand for one subscription's bindings of both endpoint attempts
-  // and unchanged permissions. Withdrawal ends this subscription.
+  // 経路 ID は一つの購読の両端の試行と権限に対応する。
   pure val none = -1
   pure val lastPath = 2
   type State = {
@@ -46,7 +45,7 @@ module playback {
     silence(s.with("received", s.received.exclude(Set(path))))
     else s.with("received", s.received.exclude(Set(path)))
 
-  // A stop observation represents an acknowledged stop or an authority-validated expiry.
+  // 停止を確認できるのは、停止応答を受け取った場合か、管理側が失効を確認した場合に限る。
   action observeStop(path: int): bool = s' = if (not(s.ended) and path == s.selected)
     silence({ ...s, selectedStopped: true, received: s.received.exclude(Set(path)) })
     else s

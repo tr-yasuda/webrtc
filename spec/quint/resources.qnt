@@ -18,7 +18,7 @@ module resources {
   val moving = m.pending != Set()
   def incoming(n: int): Set[int] = m.pending.exclude(onNode(h, n))
   def retiring(n: int): Set[int] = if (n == 1) h.oldA else h.oldB
-  // Only distinct, ownership-checked release receipts count here (see ownership).
+  // 解放応答は ownership で所有者を照合し、重複を除いたものとする。
   def awaitingRelease(n: int): int = if (n == 1) h.pendingA else h.pendingB
   pure def retire(y: Placement, moves: Move, ids: Set[int]): Placement = {
     ...y,

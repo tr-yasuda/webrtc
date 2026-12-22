@@ -37,5 +37,5 @@ tasks:
     command: noop
     deps: [test, models, proofs]
     options:
-      # Both Veil tasks write to the same Lean workspace.
+      # models と proofs は同じ Lean 作業領域に書き込むため、並行実行しない。
       runDepsInParallel: false

@@ -8,8 +8,7 @@ module migration {
     accepting(n), load(n) < capacity(n),
   }
 
-  // Admission and reservation share a linearization point. An earlier capacity
-  // observation cannot authorize another reservation of the same last slot.
+  // 空きの確認と確保を分けると、最後の 1 枠を二重に割り当ててしまう。
   action prepare(i: int, n: int): bool = all {
     canPrepare(i, n), p' = p, h' = h,
     m' = m.with("pending", m.pending.union(Set(i))),
@@ -37,7 +36,7 @@ module migration {
         (i == sender or i == v) and not(confirmed(i).contains(v)))
     },
     p' = p,
-    // A receipt attests to a pair of endpoints. Switching either invalidates it.
+    // 受信確認は両端の組に対して有効。片方でも切り替われば取り直す。
     m' = { ...cancel(Set(i)),
       fromSource: if (i == sender) Set() else m.fromSource.exclude(Set(i)),
       atViewer: if (i == sender) Set() else m.atViewer.exclude(Set(i))

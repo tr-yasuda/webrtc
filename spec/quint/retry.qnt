@@ -3,7 +3,7 @@ module retry {
   pure val initialMs = 250
   pure def nextInterval(ms: int, stable: bool): int =
     if (stable) initialMs else earlier(ms * 2, 10000)
-  // draw is uniform over 0..floor(interval/2). -1 means no Retry-After.
+  // draw は 0 から間隔の半分を切り捨てた値までの一様乱数。待機時間の指定がない場合は minimum を -1 とする。
   pure def delay(ms: int, draw: int, minimum: int): int = {
     val jittered = ms - ms / 2 + draw
     if (jittered < minimum) minimum else jittered

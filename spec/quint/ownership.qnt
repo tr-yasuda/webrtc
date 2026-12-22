@@ -1,6 +1,5 @@
 module ownership {
-  // One reusable slot, two customers and a replacement Room controller.
-  // The lease record survives a controller crash. Only its current term can write.
+  // 管理者が交代してもリースの記録は残り、新しい任期の管理者だけが更新できる。
   pure val members = Set(1, 2)
   pure val free = 0
   type Slot = {
@@ -39,7 +38,7 @@ module ownership {
       { ...slot, holder: free, lostLiveOwner: slot.remaining > 0, remaining: 0 }
       else slot
   }
-  // No renewal arrives in this scenario. Expiry fences forwarding even during downtime.
+  // このシナリオでは更新が届かない。管理者の停止中も期限が来れば転送を止める。
   action tick = all {
     slot.remaining > 0, slot' = slot.with("remaining", slot.remaining - 1)
   }

@@ -1,10 +1,10 @@
 module iceOrder {
-  // A stream is scoped to one direction, connection, negotiation and ufrag.
+  // 方向、接続、交渉、ufrag の組ごとに序数を管理する。
   type Stream = { messages: int -> int, cursor: int, applied: Set[int],
     ready: bool, last: int, failed: bool }
   pure val emptyStream: Stream = { messages: Map(), cursor: 0, applied: Set(),
     ready: false, last: -1, failed: false }
-  // 0 denotes end-of-candidates, positive numbers identify candidate bodies.
+  // 0 は候補の終了を表し、正の整数は候補の本文を識別する。
   pure def receive(s: Stream, current: bool, ordinal: int, body: int): Stream =
     if (not(current) or s.failed) s
     else if (s.messages.keys().contains(ordinal))

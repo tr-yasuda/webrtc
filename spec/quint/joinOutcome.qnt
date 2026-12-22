@@ -1,5 +1,5 @@
 module joinOutcome {
-  // One authenticated Join key. The request can arrive after local cancellation.
+  // 認証済みの参加要求 1 件を扱う。端末で取り消した後に要求が届く場合がある。
   type Entry = {
     committed: bool, canceled: bool, clientStopped: bool, observed: bool,
     closing: bool, drained: bool, ended: bool, online: bool, reported: bool,

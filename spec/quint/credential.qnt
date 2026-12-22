@@ -24,7 +24,7 @@ module credential {
     identity: Identity, id: int, generation: int, committedAttempt: int,
     ended: bool, ending: bool, resumeUntil: int,
   }
-  // -1 denotes an absent optional field.
+  // 省略された任意項目を -1 で表す。
   pure def resumeScope(g: GrantClaims, m: Member, now: int, revoked: bool): str =
     if (not(g.resume) or g.member != m.id or g.identity != m.identity) "FORBIDDEN"
     else if (m.ended) "MEMBER_ENDED"

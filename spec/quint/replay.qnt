@@ -1,5 +1,5 @@
 module replay {
-  // One delayed message may be delivered repeatedly, including after rejoining.
+  // 同じ通知が遅れて何度も届く。再入室後にも届きうる。
   pure val limit = 5
   pure val kinds = Set("subscribe", "cancel", "send", "ready", "disconnect", "leave")
   type Snapshot = { rev: int, joined: bool, online: bool, sub: bool, preparing: bool, switched: bool }
@@ -65,7 +65,7 @@ module replay {
     s.rev < limit, s.joined, not(s.online),
     s' = { ...s, rev: s.rev + 1, online: true }, msg' = msg, violation' = violation,
   }
-  // At the finite revision horizon, stale deliveries can still be observed.
+  // 版数の探索上限に達した後も、古い通知の配送は検査する。
   action horizon = all { s.rev == limit, s' = s, msg' = msg, violation' = violation }
   action step = {
     nondet k = kinds.oneOf()

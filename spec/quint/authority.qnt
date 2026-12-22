@@ -1,5 +1,5 @@
 module authority {
-  // Move and recovery compete for the same Member. All attempts share one SFU slot.
+  // 同じ Member の移行と復旧が、別 Room の要求と最後の 1 枠を奪い合う。
   pure val move = 1
   pure val recover = 2
   pure val otherRoom = 3
@@ -29,9 +29,8 @@ module authority {
       installed: emptySlot, stopped: Set() },
   }
 
-  // Voters reachable by the current controller. A partition can separate
-  // it from a majority without separating it from the media worker.
-  // -1 represents loss of a majority on both sides.
+  // 管理者が過半数と通信できなくても、SFU には指示が届きうる。
+  // 両側とも過半数を失った状態を -1 で表す。
   def canWrite(term: int): bool = controller.running and controller.voters >= 2 and ledger.term == term
   action partition(voters: int): bool = all {
     voters != controller.voters, controller' = controller.with("voters", voters), ledger' = ledger, worker' = worker
@@ -61,8 +60,7 @@ module authority {
     ledger' = ledger.with("slot", attempt), controller' = controller, worker' = worker,
   }
 
-  // A previously dispatched command can arrive after a controller crash or
-  // cancellation. A stop is a durable fence even if no install has arrived.
+  // 管理者の停止や取消の後にも接続の設定指示が届くため、設定前に届いた停止指示も記録に残す。
   def issued(attempt: int): bool = ledger.slot == attempt or ledger.released.contains(attempt)
   action install(attempt: int): bool = all {
     issued(attempt), not(worker.stopped.contains(attempt)), worker.installed == emptySlot,

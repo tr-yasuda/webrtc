@@ -1,6 +1,5 @@
 module keys {
-  // Two verified grant slots compete for one reconnect of an existing member.
-  // A remote activation can arrive after the tentative authority transaction.
+  // 同じ Member の復旧に、検証済みの許可 2 件が競合する。仮確保と適用の間に失効しうる。
   pure val attempts = Set(0, 1)
   pure val horizon = 5
   pure val oldKey = 0
@@ -53,13 +52,13 @@ module keys {
     s' = { ...s, applied: true },
   }
 
-  // applied records a timely acceptance, even when its receipt arrives after expiry.
+  // 応答が期限後に届いても、applied が示すのは期限内に適用した事実。
   def stillAuthorized(i: int): bool = authorized and not(revoked(s, s.grants.get(i).kid))
     and s.grants.get(i).generation == s.generation
   def canActivate(i: int): bool = s.candidate == i and s.applied and stillAuthorized(i)
   action activate(i: int): bool = {
     val grant = s.grants.get(i)
-    // Keep the audit independent of the guard so a weakened guard is detectable.
+    // ここで canActivate を再利用すると、許可条件の抜けを検出できない。
     val unauthorized = revoked(s, grant.kid) or revoked(s, s.memberKid) or not(s.applied)
       or grant.generation != s.generation
     all {
