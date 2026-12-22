@@ -1,43 +1,79 @@
-use crate::{
-    Failure,
-    session::{JoinRecord, Member},
-};
+use crate::{Failure, grants::Permissions, rooms::RoomId};
 use etcd_client::{Client, Compare, CompareOp, GetOptions, Txn, TxnOp};
-use serde::{Serialize, de::DeserializeOwned};
+use room_membership::{EndReason, Participation};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
 #[derive(Clone)]
-pub struct Store(pub Client);
-#[derive(Clone, Copy)]
-pub struct Target {
-    pub tenant: Uuid,
-    pub room: Uuid,
+pub(super) struct Ledger(pub(super) Client);
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Member {
+    pub(super) owner: u64,
+    pub(super) resume_until: Option<u64>,
+    pub(super) reason: Option<String>,
+    pub(super) permissions: Permissions,
 }
 
-impl Target {
-    fn prefix(self) -> String {
-        format!("/v1/{}/rooms/{}/", self.tenant, self.room)
+#[derive(Serialize, Deserialize)]
+pub(super) struct JoinRecord {
+    pub(super) member: Option<Uuid>,
+    pub(super) canceled: bool,
+}
+
+impl Member {
+    pub(super) fn participation(&self, member: Uuid) -> Result<Participation, Failure> {
+        if self.reason.is_some() && (self.owner != 0 || self.resume_until.is_some()) {
+            return Err(UNAVAILABLE);
+        }
+        let reason = match self.reason.as_deref() {
+            None if self.owner != 0 => {
+                return Ok(Participation::Active {
+                    member,
+                    owner: self.owner,
+                    deadline: self.resume_until,
+                });
+            }
+            Some("left") => EndReason::Left,
+            Some("recoveryExpired") => EndReason::RecoveryExpired,
+            _ => return Err(Failure("INTERNAL_UNAVAILABLE")),
+        };
+        Ok(Participation::Ended { member, reason })
+    }
+
+    pub(super) fn apply(&mut self, state: Participation) {
+        self.owner = state.owner().unwrap_or_default();
+        self.resume_until = state.deadline();
+        self.reason = state.reason().map(|r| {
+            match r {
+                EndReason::Left => "left",
+                EndReason::RecoveryExpired => "recoveryExpired",
+            }
+            .into()
+        });
     }
 }
 
-pub struct Snapshot {
-    target: Target,
+pub(super) struct Snapshot {
+    target: RoomId,
     version: i64,
-    pub revision: u64,
-    pub members: BTreeMap<Uuid, Member>,
-    pub join: Option<JoinRecord>,
-    pub grant: Option<String>,
+    pub(super) revision: u64,
+    pub(super) members: BTreeMap<Uuid, Member>,
+    pub(super) join: Option<JoinRecord>,
+    pub(super) grant: Option<String>,
 }
 
-pub struct Binding<'a> {
-    pub key: &'a str,
-    pub jti: &'a str,
+pub(super) struct Binding<'a> {
+    pub(super) key: &'a str,
+    pub(super) jti: &'a str,
 }
+
 const UNAVAILABLE: Failure = Failure("INTERNAL_UNAVAILABLE");
 fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
     serde_json::from_slice(bytes).map_err(|_| UNAVAILABLE)
 }
+
 fn put(key: String, value: impl Serialize) -> Result<TxnOp, Failure> {
     Ok(TxnOp::put(
         key,
@@ -46,28 +82,10 @@ fn put(key: String, value: impl Serialize) -> Result<TxnOp, Failure> {
     ))
 }
 
-impl Store {
-    pub async fn create(&self, tenant: Uuid, key: Uuid) -> Result<Uuid, Failure> {
-        let index = format!("/v1/{tenant}/create/{key}");
-        let room = Uuid::new_v4();
-        let prefix = Target { tenant, room }.prefix();
-        let tx = Txn::new()
-            .when([Compare::version(index.clone(), CompareOp::Equal, 0)])
-            .and_then([
-                put(index.clone(), room)?,
-                put(format!("{prefix}revision"), 0)?,
-            ]);
-        let mut db = self.0.clone();
-        if db.txn(tx).await.map_err(|_| UNAVAILABLE)?.succeeded() {
-            return Ok(room);
-        }
-        let rows = db.get(index, None).await.map_err(|_| UNAVAILABLE)?;
-        decode(rows.kvs().first().ok_or(UNAVAILABLE)?.value())
-    }
-
-    pub async fn read(
+impl Ledger {
+    pub(super) async fn read(
         &self,
-        target: Target,
+        target: RoomId,
         binding: Option<&Binding<'_>>,
     ) -> Result<Snapshot, Failure> {
         let prefix = target.prefix();
@@ -99,7 +117,9 @@ impl Store {
                 .next()
                 .and_then(crate::id)
                 .ok_or(UNAVAILABLE)?;
-            members.insert(id, decode(row.value())?);
+            let member: Member = decode(row.value())?;
+            member.participation(id)?;
+            members.insert(id, member);
         }
         Ok(Snapshot {
             target,
@@ -111,7 +131,7 @@ impl Store {
         })
     }
 
-    pub async fn commit(
+    pub(super) async fn commit(
         &self,
         state: &Snapshot,
         changed: Option<Uuid>,
@@ -144,5 +164,46 @@ impl Store {
             return Err(UNAVAILABLE);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_active_member_must_have_an_owner() {
+        let record = Member {
+            owner: 0,
+            resume_until: None,
+            reason: None,
+            permissions: Permissions {
+                publish: false,
+                subscribe: true,
+            },
+        };
+        assert!(matches!(
+            record.participation(Uuid::new_v4()),
+            Err(Failure("INTERNAL_UNAVAILABLE"))
+        ));
+    }
+
+    #[test]
+    fn ended_members_cannot_retain_a_socket_or_recovery_deadline() {
+        for (owner, resume_until) in [(2, None), (0, Some(60_000))] {
+            let record = Member {
+                owner,
+                resume_until,
+                reason: Some("left".into()),
+                permissions: Permissions {
+                    publish: true,
+                    subscribe: false,
+                },
+            };
+            assert!(matches!(
+                record.participation(Uuid::new_v4()),
+                Err(Failure("INTERNAL_UNAVAILABLE"))
+            ));
+        }
     }
 }

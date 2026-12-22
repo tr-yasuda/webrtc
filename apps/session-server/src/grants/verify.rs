@@ -1,67 +1,20 @@
-use crate::{
-    Credential, now,
-    session::{Admission, Failure, Permissions},
-    store::Target,
-};
+use super::{Admission, Claims};
+use crate::{Failure, access::Credential, now, rooms::RoomId};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use serde::Deserialize;
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct PublicKey {
-    crv: String,
-    kty: String,
-    x: String,
-    y: String,
+#[derive(Clone)]
+pub struct Verifier {
+    pub(super) origin: String,
+    pub audience: String,
+    pub(super) verifying: DecodingKey,
+    pub(super) kid: String,
 }
-impl PublicKey {
-    fn verifier(&self) -> Result<DecodingKey, Failure> {
-        let invalid = Failure("BAD_REQUEST");
-        if self.crv != "P-256"
-            || self.kty != "EC"
-            || [&self.x, &self.y]
-                .iter()
-                .any(|v| !B64.decode(v).is_ok_and(|b| b.len() == 32))
-        {
-            return Err(invalid);
-        }
-        DecodingKey::from_ec_components(&self.x, &self.y).map_err(|_| invalid)
-    }
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct GrantRequest {
-    purpose: String,
-    subject: String,
-    permissions: Permissions,
-    public_key: PublicKey,
-}
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Confirmation {
-    jwk: PublicKey,
-}
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Claims {
-    iss: String,
-    aud: String,
-    sub: String,
-    tenant_id: Uuid,
-    room_id: Uuid,
-    credential_id: Uuid,
-    purpose: String,
-    permissions: Permissions,
-    iat: u64,
-    nbf: u64,
-    exp: u64,
-    jti: String,
-    cnf: Confirmation,
-}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Proof {
@@ -69,6 +22,7 @@ struct Proof {
     nonce: String,
     jti: String,
 }
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Protected {
@@ -77,6 +31,7 @@ struct Protected {
     #[serde(default)]
     kid: Option<String>,
 }
+
 fn valid_header(token: &str, typ: &str, kid: Option<&str>) -> bool {
     let Some((part, _)) = token.split_once('.') else {
         return false;
@@ -89,44 +44,8 @@ fn valid_header(token: &str, typ: &str, kid: Option<&str>) -> bool {
     };
     header.alg == "ES256" && header.typ == typ && header.kid.as_deref() == kid
 }
-pub struct Issuer {
-    pub origin: String,
-    pub audience: String,
-    pub signal_url: String,
-    pub signing: EncodingKey,
-    pub verifying: DecodingKey,
-    pub kid: String,
-}
-impl Issuer {
-    pub fn issue(&self, c: &Credential, room: Uuid, r: GrantRequest) -> Result<Value, Failure> {
-        if r.purpose != "join" || r.subject.is_empty() || r.subject.chars().count() > 128 {
-            return Err(Failure("BAD_REQUEST"));
-        }
-        r.public_key.verifier()?;
-        let iat = now() / 1000;
-        let claims = Claims {
-            iss: self.origin.clone(),
-            aud: self.audience.clone(),
-            sub: r.subject,
-            tenant_id: c.tenant,
-            room_id: room,
-            credential_id: c.id,
-            purpose: r.purpose,
-            permissions: r.permissions,
-            iat,
-            nbf: iat - 1,
-            exp: iat + 60,
-            jti: B64.encode(rand::random::<[u8; 16]>()),
-            cnf: Confirmation { jwk: r.public_key },
-        };
-        let mut h = Header::new(Algorithm::ES256);
-        h.typ = Some("sfu-grant+jwt".into());
-        h.kid = Some(self.kid.clone());
-        let token =
-            encode(&h, &claims, &self.signing).map_err(|_| Failure("INTERNAL_UNAVAILABLE"))?;
-        Ok(json!({"token":token,"expiresAt":claims.exp,"signalUrl":self.signal_url}))
-    }
 
+impl Verifier {
     pub fn verify(
         &self,
         token: &str,
@@ -134,7 +53,7 @@ impl Issuer {
         nonce: &str,
         request: Uuid,
         credentials: &[Credential],
-    ) -> Result<(Target, Admission), Failure> {
+    ) -> Result<(RoomId, Admission), Failure> {
         let invalid = Failure("GRANT_INVALID");
         let bad_proof = Failure("PROOF_INVALID");
         if !valid_header(token, "sfu-grant+jwt", Some(&self.kid)) {
@@ -184,7 +103,7 @@ impl Issuer {
         ));
         let key = B64.encode(Sha256::digest(json!([c.sub, thumb, request]).to_string()));
         Ok((
-            Target {
+            RoomId {
                 tenant: c.tenant_id,
                 room: c.room_id,
             },

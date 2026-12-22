@@ -1,4 +1,9 @@
-use crate::{Failure, Service, session::Session, store::Snapshot};
+use super::{
+    Membership,
+    join::{self, Join},
+    leave::Leave,
+};
+use crate::Failure;
 use axum::{
     extract::{
         State, WebSocketUpgrade,
@@ -12,8 +17,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::{Duration, timeout};
 
-pub async fn upgrade(
-    State(app): State<Service>,
+pub(super) async fn upgrade(
+    State(app): State<Membership>,
     headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Result<Response, Failure> {
@@ -31,20 +36,13 @@ pub async fn upgrade(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Request<T> {
+pub(super) struct Request<T> {
     r#type: String,
-    op: String,
-    request_id: String,
-    body: T,
+    pub(super) op: String,
+    pub(super) request_id: String,
+    pub(super) body: T,
 }
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Join {
-    token: String,
-    proof: String,
-    #[serde(default)]
-    cancel: Option<bool>,
-}
+
 async fn close(ws: &mut WebSocket, code: u16) {
     let _ = ws
         .send(Message::Close(Some(CloseFrame {
@@ -53,6 +51,7 @@ async fn close(ws: &mut WebSocket, code: u16) {
         })))
         .await;
 }
+
 async fn receive<T: serde::de::DeserializeOwned>(
     ws: &mut WebSocket,
     op: &str,
@@ -77,42 +76,27 @@ async fn receive<T: serde::de::DeserializeOwned>(
         return None;
     }
 }
+
 async fn send(ws: &mut WebSocket, value: Value) -> bool {
     ws.send(Message::Text(value.to_string().into()))
         .await
         .is_ok()
 }
+
 async fn error<T>(ws: &mut WebSocket, req: &Request<T>, e: Failure) {
     let reply = json!({
-        "type":"response", "op":req.op, "requestId":req.request_id,
-        "status":"error", "error":{"code":e.0}
+        "type": "response", "op": req.op, "requestId": req.request_id,
+        "status": "error", "error": {"code": e.0}
     });
     send(ws, reply).await;
     close(ws, 1008).await;
 }
-async fn admit(
-    app: &Service,
-    req: &Request<Join>,
-    nonce: &str,
-) -> Result<(Session, Snapshot), Failure> {
-    let body = &req.body;
-    if body.cancel == Some(false) || body.token.len() > 8192 || body.proof.len() > 8192 {
-        return Err(Failure("BAD_REQUEST"));
-    }
-    let (target, admission) = app.issuer.verify(
-        &body.token,
-        &body.proof,
-        nonce,
-        crate::id(&req.request_id).ok_or(Failure("BAD_REQUEST"))?,
-        &app.credentials,
-    )?;
-    app.admit(target, admission, body.cancel.is_some()).await
-}
-async fn serve(ws: &mut WebSocket, app: &Service) {
+
+async fn serve(ws: &mut WebSocket, app: &Membership) {
     let nonce = B64.encode(rand::random::<[u8; 32]>());
     let challenge = json!({
-        "type":"event","op":"session.challenge",
-        "body":{"nonce":nonce,"audience":app.issuer.audience}
+        "type": "event", "op": "session.challenge",
+        "body": {"nonce": nonce, "audience": app.verifier.audience}
     });
     if !send(ws, challenge).await {
         return;
@@ -121,48 +105,26 @@ async fn serve(ws: &mut WebSocket, app: &Service) {
     else {
         return;
     };
-    let (session, room) = match admit(app, &req, &nonce).await {
+    let join::Joined {
+        session,
+        reply,
+        snapshot,
+    } = match join::handle(app, &req, &nonce).await {
         Ok(v) => v,
         Err(e) => return error(ws, &req, e).await,
     };
-    let id = session.id;
-    let member = &room.members[&id];
-    let members: Vec<_> = room
-        .members
-        .iter()
-        .filter(|(_, m)| m.reason.is_none())
-        .map(|(id, _)| id)
-        .collect();
-    let reply = json!({
-        "type":"response","op":req.op,"requestId":req.request_id,"status":"ok",
-        "body":{"memberId":id,"generation":0,"revision":room.revision}
-    });
-    let snapshot = json!({
-        "type":"event","op":"session.snapshot",
-        "body":{
-            "revision":room.revision,"self":member.status(id),"permissions":member.permissions,
-            "members":members,"publications":[],"subscriptions":[],
-            "placement":"idle","connections":[],"routes":[]
-        }
-    });
     if send(ws, reply).await && send(ws, snapshot).await {
-        while let Some(req) = receive::<crate::api::Empty>(ws, "session.leave").await {
-            match session.leave(app).await {
-                Ok(state) => {
-                    let revision = state.revision;
-                    let body = state.members[&id].status(id);
-                    let reply = json!({
-                        "type":"response","op":req.op,"requestId":req.request_id,
-                        "status":"ok","body":body,"revision":revision
-                    });
+        while let Some(req) = receive::<Leave>(ws, "session.leave").await {
+            match session.leave(app, &req.request_id).await {
+                Ok(reply) => {
                     send(ws, reply).await;
                     close(ws, 1000).await;
                     return;
                 }
                 Err(Failure("INTERNAL_UNAVAILABLE")) => {
                     let pending = json!({
-                        "type":"response","op":req.op,"requestId":req.request_id,
-                        "status":"pending","retryAfterMs":250
+                        "type": "response", "op": req.op, "requestId": req.request_id,
+                        "status": "pending", "retryAfterMs": 250
                     });
                     if !send(ws, pending).await {
                         break;
@@ -172,6 +134,6 @@ async fn serve(ws: &mut WebSocket, app: &Service) {
             }
         }
     }
-    let service = app.clone();
-    tokio::spawn(async move { session.disconnect(&service).await });
+    let membership = app.clone();
+    tokio::spawn(async move { session.disconnect(&membership).await });
 }
