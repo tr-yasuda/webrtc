@@ -10,5 +10,5 @@
     "resolveJsonModule": true,
     "strict": true
   },
-  "include": ["packages/javascript-sdk/test/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": ["tests/**/*.ts", "vitest.config.ts"]
 }

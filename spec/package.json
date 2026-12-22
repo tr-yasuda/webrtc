@@ -2,16 +2,21 @@
   "name": "webrtc-spec",
   "private": true,
   "type": "module",
-  "devDependencies": {
-    "@informalsystems/quint": "0.35.0",
-    "@types/node": "^26.6.12",
-    "ajv": "^8.20.0",
-    "typescript": "^7.1.2"
-  },
   "scripts": {
     "types": "tsc",
     "scenarios": "bash scripts/scenarios.sh",
     "protocol": "bash scripts/protocol.sh",
-    "join-traces": "bash scripts/join-traces.sh"
+    "join-traces": "bash scripts/join-traces.sh",
+    "lint": "oxlint --deny-warnings protocol",
+    "fmt": "oxfmt \"protocol/**/*.ts\" package.json tsconfig.json",
+    "fmt:check": "oxfmt --check \"protocol/**/*.ts\" package.json tsconfig.json"
+  },
+  "devDependencies": {
+    "@informalsystems/quint": "0.35.0",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "^7.1.2"
   }
 }

@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "tsgo": "tsc",
-    "lint": "oxlint",
-    "fmt": "oxfmt",
-    "test": "pnpm --filter @webrtc/javascript-sdk run build && vitest run"
+    "lint": "pnpm -r run lint && oxlint --deny-warnings tests vitest.config.ts",
+    "fmt": "pnpm -r run fmt && oxfmt tests/protocol tests/session tests/vitest.config.ts vitest.config.ts package.json tsconfig.json",
+    "test": "vitest run",
+    "fmt:check": "pnpm -r run fmt:check && oxfmt --check tests/protocol tests/session tests/vitest.config.ts vitest.config.ts package.json tsconfig.json",
+    "typecheck": "pnpm -r run typecheck && tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

@@ -11,7 +11,13 @@ x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flak
 nix develop path:./nix
 ```
 
-開発シェルに入ったら、リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。
+初回とテストツールの更新時に、開発シェルで次のコマンドを実行します。[tests:install](tests/moon.yml) は `cargo install --locked` で cargo-fuzz と cargo-nextest を Cargo のインストール先に導入します。すでに別のバージョンを使っている場合は、同じインストール先のバージョンが切り替わります。
+
+```sh
+moon run tests:install
+```
+
+リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。
 
 ```sh
 moon run spec:check
@@ -26,7 +32,7 @@ moon run tests:check
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。
 `path:./nix` を指定すると、Nix は Git を介さずに設定を読み込みます。
 
-開発ツールのバージョンは Nix で揃えます。JavaScript の依存関係は pnpm、Rust の依存関係は Cargo で管理します。
+言語のツールチェーンは Nix、JavaScript の依存関係は pnpm、Rust の依存関係とテスト用 CLI は Cargo で管理します。
 開発シェルで各ツールのバージョンを確認できます。
 
 ```sh
@@ -34,6 +40,8 @@ node --version
 pnpm --version
 rustc --version
 cargo --version
+cargo nextest --version
+cargo fuzz --version
 moon --version
 ```
 
@@ -45,7 +53,7 @@ moon --version
 
 ### ツールを更新する
 
-ツールの一覧は [nix/flake.nix](nix/flake.nix) で指定し、
+開発シェルに含めるツールは [nix/flake.nix](nix/flake.nix) で指定し、
 [nix/flake.lock](nix/flake.lock) で Nixpkgs のリビジョンを固定しています。
 ルートで次のコマンドを実行すると、同じ系列の Nixpkgs に含まれるツールをまとめて更新できます。
 

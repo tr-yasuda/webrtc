@@ -1,6 +1,6 @@
 import { test, expect, vi } from "vitest";
 import * as fc from "fast-check";
-import { createClient } from "@webrtc/javascript-sdk";
+import { createClient } from "../src/index.js";
 
 const signalUrl = "wss://session.example/v1/signal";
 test("aborting before join never asks for a grant", async () => {

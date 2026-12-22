@@ -16,4 +16,6 @@ for (const file of documents("examples")) {
 }
 assert.ok(names.size > 0);
 checkMigration(process.argv[2]);
-console.log(`Protocol: ${Object.keys(schema.$defs).length} definitions, ${names.size} examples passed`);
+console.log(
+  `Protocol: ${Object.keys(schema.$defs).length} definitions, ${names.size} examples passed`,
+);

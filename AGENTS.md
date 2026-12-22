@@ -12,7 +12,7 @@
 ## 開発と検査
 
 リポジトリのルートで `nix develop path:./nix` を実行する。direnv で開発シェルに入っていれば省略できる。
-依存関係は [moon](spec/moon.yml) がインストールする。
+JavaScript の依存関係は [moon](spec/moon.yml) がインストールする。初回と Rust テストツールの更新時は `moon run tests:install` で cargo-nextest と cargo-fuzz を導入する。
 
 | コマンド | 用途 |
 |---|---|

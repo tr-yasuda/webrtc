@@ -17,10 +17,17 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepack": "pnpm run build",
-    "test": "pnpm run build && vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "oxlint --deny-warnings src test vitest.config.ts",
+    "fmt": "oxfmt src test vitest.config.ts package.json tsconfig.json tsconfig.test.json",
+    "fmt:check": "oxfmt --check src test vitest.config.ts package.json tsconfig.json tsconfig.test.json"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "fast-check": "5.0.1",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

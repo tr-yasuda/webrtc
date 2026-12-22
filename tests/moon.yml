@@ -1,9 +1,13 @@
 tasks:
+  install:
+    command: cargo install --locked cargo-fuzz@0.13.2 cargo-nextest@0.9.151
   rust:
     command: cargo nextest run --locked --workspace
     deps: [spec:install]
   clippy:
     command: cargo clippy --locked --all-targets --workspace -- -D warnings
+  fuzz-clippy:
+    command: cargo clippy --manifest-path ../fuzz/Cargo.toml --locked --all-targets -- -D warnings
   rustfmt:
     command: cargo fmt --all --check
   doctest:
@@ -19,28 +23,28 @@ tasks:
     options:
       runFromWorkspaceRoot: true
   types:
-    command: pnpm run tsgo -p tsconfig.json
-    deps: [javascript-sdk:build]
-    options:
-      runFromWorkspaceRoot: true
-  lint:
-    command: pnpm run lint --deny-warnings packages/javascript-sdk/src packages/javascript-sdk/test tests vitest.config.ts
+    command: pnpm run typecheck
     deps: [spec:install]
     options:
       runFromWorkspaceRoot: true
-  format:
-    command: pnpm run fmt --check packages/javascript-sdk/src packages/javascript-sdk/test packages/javascript-sdk/package.json tests/protocol tests/session vitest.config.ts package.json tsconfig.json
+  oxlint:
+    command: pnpm run lint
+    deps: [spec:install]
+    options:
+      runFromWorkspaceRoot: true
+  oxfmt:
+    command: pnpm run fmt:check
     deps: [spec:install]
     options:
       runFromWorkspaceRoot: true
   vitest:
-    command: pnpm exec vitest run
-    deps: [javascript-sdk:build]
+    command: pnpm test
+    deps: [spec:install]
     options:
       runFromWorkspaceRoot: true
   consumer:
     command: bash tests/session/consumer.sh
-    deps: [javascript-sdk:build]
+    deps: [spec:install]
     options:
       runFromWorkspaceRoot: true
   session:
@@ -55,8 +59,13 @@ tasks:
     deps: [session-server:build, javascript-sdk:build]
     options:
       runFromWorkspaceRoot: true
+  suite:
+    command: noop
+    deps: [types, vitest, rust, doctest, fuzz-counter, fuzz-membership, session, consumer]
+    options:
+      runDepsInParallel: false
   check:
     command: noop
-    deps: [types, lint, format, vitest, rustfmt, fuzzfmt, clippy, rust, doctest, fuzz-counter, fuzz-membership, session, consumer]
+    deps: [rustfmt, fuzzfmt, clippy, fuzz-clippy, oxlint, oxfmt, suite]
     options:
       runDepsInParallel: false
