@@ -10,7 +10,7 @@ export class Room implements RoomHandle {
   private state: RoomState;
   private recovery?: AbortController;
   private leaving?: Promise<void>;
-  private notifying = false;
+  private readonly pending: Array<() => void> = [];
   private readonly listeners = new Set<(state: RoomState) => void>();
 
   constructor(session: Session, attempt: Pick<JoinAttempt, "connect">, clear: () => void) {
@@ -47,6 +47,7 @@ export class Room implements RoomHandle {
   }
 
   private async recover() {
+    if (this.recovery || this.leaving) return;
     const controller = new AbortController();
     this.recovery = controller;
     this.update({ ...this.state, status: "recovering" });
@@ -58,6 +59,7 @@ export class Room implements RoomHandle {
           if (controller.signal.aborted) return;
           throw new SfuError("BAD_REQUEST");
         }
+        this.recovery = undefined;
         this.session = session;
         this.update({ ...this.state, status: "joined", members: Object.freeze(session.members) });
         this.observe(session);
@@ -70,10 +72,15 @@ export class Room implements RoomHandle {
           return;
         }
         if (error instanceof SfuError && error.code === "JOIN_OUTCOME_UNKNOWN") continue;
+        this.recovery = undefined;
         this.update({ ...this.state, status: "reauthRequired" });
         return;
       }
     }
+  }
+
+  retryAuthentication() {
+    if (this.state.status === "reauthRequired" && !this.leaving) void this.recover();
   }
 
   getState() {
@@ -81,37 +88,45 @@ export class Room implements RoomHandle {
   }
 
   watchState(listener: (state: RoomState) => void) {
-    this.listeners.add(listener);
+    this.enqueue(() => {
+      this.listeners.add(listener);
+      this.notify(listener);
+    });
     return () => {
-      this.listeners.delete(listener);
+      this.enqueue(() => this.listeners.delete(listener));
     };
   }
 
+  private notify(listener: (state: RoomState) => void) {
+    try {
+      listener(this.state);
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
+
+  private enqueue(action: () => void) {
+    if (this.pending.push(action) > 1) return;
+    while (this.pending.length) {
+      this.pending[0]();
+      this.pending.shift();
+    }
+  }
+
   private update(state: RoomState) {
-    if (this.notifying) {
-      queueMicrotask(() => this.update(state));
-      return;
-    }
-    this.notifying = true;
-    this.state = Object.freeze(state);
-    const listeners = Array.from(this.listeners);
-    for (const notify of listeners) {
-      try {
-        notify(this.state);
-      } catch (error) {
-        queueMicrotask(() => {
-          throw error;
-        });
-      }
-    }
-    this.notifying = false;
+    this.enqueue(() => {
+      this.state = Object.freeze(state);
+      for (const listener of this.listeners) this.notify(listener);
+    });
   }
 
   leave() {
     if (this.state.status === "ended") return Promise.resolve();
     if (!this.leaving) {
-      this.recovery?.abort();
-      this.leaving = this.confirmLeave()
+      this.leaving = Promise.resolve()
+        .then(() => this.confirmLeave())
         .then((endReason) => {
           this.clear();
           this.update({ ...this.state, status: "ended", members: Object.freeze([]), endReason });
@@ -120,6 +135,7 @@ export class Room implements RoomHandle {
           this.leaving = undefined;
           throw error;
         });
+      this.recovery?.abort();
       this.update({ ...this.state, status: "leaving" });
     }
     return this.leaving;
@@ -133,6 +149,7 @@ export class Room implements RoomHandle {
         if (reconnect) {
           this.session = await this.attempt.connect({ recoverForLeave: true });
           if (this.session.memberId !== this.memberId) throw new SfuError("BAD_REQUEST");
+          this.observe(this.session);
           reconnect = false;
         }
         const { channel } = this.session;

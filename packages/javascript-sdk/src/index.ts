@@ -29,6 +29,7 @@ export interface RoomHandle {
   readonly memberId: string;
   getState(): RoomState;
   watchState(listener: (state: RoomState) => void): () => void;
+  retryAuthentication(): void;
   leave(): Promise<void>;
 }
 

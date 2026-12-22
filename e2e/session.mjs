@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { validate } from "../spec/protocol/registry.ts";
 import { start } from "./fixture.mjs";
-import { createClient } from "@webrtc/javascript-sdk";
+import { createClient, SfuError } from "@webrtc/javascript-sdk";
 
 const NativeSocket = globalThis.WebSocket;
 
@@ -173,7 +173,9 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
       const second = await createClient(options).join(roomId);
       assert.equal(second.getState().members.length, 2);
       const updated = Promise.withResolvers();
-      second.watchState((state) => updated.resolve(state.members));
+      second.watchState((state) => {
+        if (state.members.length === 1) updated.resolve(state.members);
+      });
       await storeEnded([first.memberId], 3);
       assert.deepEqual(await updated.promise, [second.memberId]);
       await second.leave();
@@ -195,23 +197,45 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
         globalThis.WebSocket = NativeSocket;
       });
       const { options, roomId, storeEnded } = await room();
+      const grant = options.getGrant;
+      let signedIn = true;
+      options.getGrant = async (request) => {
+        if (!signedIn) throw new SfuError("REAUTH_REQUIRED");
+        return grant(request);
+      };
       const client = createClient(options);
       const joined = await client.join(roomId);
+      const login = Promise.withResolvers();
       const recovered = Promise.withResolvers();
       const ended = Promise.withResolvers();
       const states = [];
       joined.watchState(({ status }) => {
         states.push(status);
-        if (status === "joined") recovered.resolve();
+        if (status === "reauthRequired") login.resolve();
+        if (status === "joined" && states.length > 1) recovered.resolve();
         if (status === "ended") ended.resolve();
       });
+      signedIn = false;
       sockets[0].close();
+      await login.promise;
+      signedIn = true;
+      joined.retryAuthentication();
+      joined.retryAuthentication();
       await recovered.promise;
+      assert.equal(sockets.length, 2);
       assert.equal(await client.join(roomId), joined);
       await storeEnded([joined.memberId], 2);
       sockets[1].close();
       await ended.promise;
-      assert.deepEqual(states, ["recovering", "joined", "recovering", "ended"]);
+      assert.deepEqual(states, [
+        "joined",
+        "recovering",
+        "reauthRequired",
+        "recovering",
+        "joined",
+        "recovering",
+        "ended",
+      ]);
       const next = await client.join(roomId);
       assert.notEqual(next.memberId, joined.memberId);
       await next.leave();
