@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test session.mjs",
+    "test": "node --test session.mjs restart.mjs",
     "browser": "node --test browser.mjs",
     "consumer": "bash consumer.sh",
     "fmt": "oxfmt",

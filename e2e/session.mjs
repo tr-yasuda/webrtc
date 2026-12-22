@@ -11,7 +11,29 @@ import { createClient } from "@webrtc/javascript-sdk";
 const NativeSocket = globalThis.WebSocket;
 
 test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async (t) => {
-  const { origin, room } = await start(t);
+  const { origin, room, api } = await start(t);
+
+  await t.test(
+    "management credentials accept case-insensitive Bearer and multiple spaces",
+    async () => {
+      const result = await api("", {}, 0, crypto.randomUUID(), "bearer  ");
+      assert.equal(result.status, 201);
+      validate("Room", result.body);
+    },
+  );
+
+  await t.test("invalid management requests use the documented JSON error", async () => {
+    const invalid = { status: 400, body: { error: { code: "BAD_REQUEST" } } };
+    assert.deepEqual(await api("", { unexpected: true }), invalid);
+    assert.deepEqual(await api("/not-a-room/grants", {}), invalid);
+    const { roomId } = await room();
+    assert.deepEqual(await api("/" + roomId + "/grants", {}), invalid);
+    assert.deepEqual(
+      await api("/" + roomId + "/members/00000000-0000-0000-0000-000000000000"),
+      invalid,
+    );
+  });
+
   await t.test("join waits for leave before creating a new Member", async (t) => {
     globalThis.WebSocket = class extends NativeSocket {
       constructor(url, protocols) {
@@ -40,6 +62,162 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
     assert.equal(result.headers.get("www-authenticate"), "Bearer");
     assert.deepEqual(await result.json(), { error: { code: "UNAUTHENTICATED" } });
   });
+  await t.test("a delayed original join cannot prevent leave on the retry socket", async (t) => {
+    const { roomId, options, member } = await room();
+    let deliverOriginal;
+    const sockets = [];
+    const leaveIds = [];
+    globalThis.WebSocket = class extends NativeSocket {
+      constructor(url, protocols) {
+        super(url, { protocols, headers: { origin } });
+        sockets.push(this);
+      }
+      send(wire) {
+        const message = JSON.parse(wire);
+        if (message.op === "session.join" && this === sockets[0]) {
+          deliverOriginal = () => super.send(wire);
+          queueMicrotask(() => this.dispatchEvent(new Event("close")));
+          return;
+        }
+        if (message.op === "session.leave") leaveIds.push(message.requestId);
+        super.send(wire);
+      }
+      close() {
+        if (this !== sockets[0]) super.close();
+      }
+    };
+    t.after(() => {
+      globalThis.WebSocket = NativeSocket;
+      for (const socket of sockets) NativeSocket.prototype.close.call(socket);
+    });
+    const joined = await createClient(options).join(roomId);
+    const reply = once(sockets[0], "message");
+    deliverOriginal();
+    const [event] = await reply;
+    assert.equal(JSON.parse(event.data).error?.code, "STALE_GENERATION");
+    await joined.leave();
+    assert.equal((await member(joined.memberId)).body.status, "ended");
+    assert.equal(leaveIds.length, 1);
+  });
+
+  await t.test("joined clients see each other enter and leave", { timeout: 5000 }, async (t) => {
+    globalThis.WebSocket = class extends NativeSocket {
+      constructor(url, protocols) {
+        super(url, { protocols, headers: { origin } });
+      }
+    };
+    t.after(() => {
+      globalThis.WebSocket = NativeSocket;
+    });
+    const { roomId, options } = await room();
+    const first = await createClient(options).join(roomId);
+    const arrived = Promise.withResolvers();
+    const stop = first.watchState((state) => {
+      if (state.members.length === 2) arrived.resolve(state);
+    });
+    const second = await createClient(options).join(roomId);
+    assert.deepEqual((await arrived.promise).members, second.getState().members);
+    stop();
+    const left = Promise.withResolvers();
+    second.watchState((state) => {
+      if (state.members.length === 1) left.resolve(state);
+    });
+    await first.leave();
+    assert.deepEqual((await left.promise).members, [second.memberId]);
+    await second.leave();
+  });
+
+  await t.test(
+    "leave confirms the committed result even with a large participation history",
+    async (t) => {
+      globalThis.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          super(url, { protocols, headers: { origin } });
+        }
+      };
+      t.after(() => {
+        globalThis.WebSocket = NativeSocket;
+      });
+      const { roomId, options, member, storeEnded } = await room();
+      // 終了済みの行だけで etcd クライアントの 4 MiB の受信上限を超える。
+      for (let count = 100; count <= 18000; count += 100) {
+        await storeEnded(
+          Array.from({ length: 100 }, () => crypto.randomUUID()),
+          count * 2,
+        );
+      }
+      const joined = await createClient(options).join(roomId);
+      assert.deepEqual(joined.getState().members, [joined.memberId]);
+      // 台帳で退出が確定し、応答だけが失われた時点から再送する。
+      await storeEnded([joined.memberId], 36002);
+      assert.equal((await member(joined.memberId)).body.reason, "left");
+      await joined.leave();
+      assert.equal(joined.getState().status, "ended");
+    },
+  );
+
+  await t.test(
+    "a roster catches up after the commit notification is lost",
+    { timeout: 22000 },
+    async (t) => {
+      globalThis.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          super(url, { protocols, headers: { origin } });
+        }
+      };
+      t.after(() => {
+        globalThis.WebSocket = NativeSocket;
+      });
+      const { roomId, options, storeEnded } = await room();
+      const first = await createClient(options).join(roomId);
+      const second = await createClient(options).join(roomId);
+      assert.equal(second.getState().members.length, 2);
+      const updated = Promise.withResolvers();
+      second.watchState((state) => updated.resolve(state.members));
+      await storeEnded([first.memberId], 3);
+      assert.deepEqual(await updated.promise, [second.memberId]);
+      await second.leave();
+    },
+  );
+
+  await t.test(
+    "a closed socket recovers the same Member and evicts an ended handle",
+    { timeout: 7000 },
+    async (t) => {
+      const sockets = [];
+      globalThis.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          super(url, { protocols, headers: { origin } });
+          sockets.push(this);
+        }
+      };
+      t.after(() => {
+        globalThis.WebSocket = NativeSocket;
+      });
+      const { options, roomId, storeEnded } = await room();
+      const client = createClient(options);
+      const joined = await client.join(roomId);
+      const recovered = Promise.withResolvers();
+      const ended = Promise.withResolvers();
+      const states = [];
+      joined.watchState(({ status }) => {
+        states.push(status);
+        if (status === "joined") recovered.resolve();
+        if (status === "ended") ended.resolve();
+      });
+      sockets[0].close();
+      await recovered.promise;
+      assert.equal(await client.join(roomId), joined);
+      await storeEnded([joined.memberId], 2);
+      sockets[1].close();
+      await ended.promise;
+      assert.deepEqual(states, ["recovering", "joined", "recovering", "ended"]);
+      const next = await client.join(roomId);
+      assert.notEqual(next.memberId, joined.memberId);
+      await next.leave();
+    },
+  );
+
   const traces = {
     normal: "joinedTest",
     lost: "responseLostTest",
@@ -119,6 +297,20 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
         globalThis.WebSocket = NativeSocket;
         for (const socket of sockets) socket.release();
       });
+      const issue = options.getGrant;
+      let grants = 0;
+      options.getGrant = async (request) => {
+        grants++;
+        if (scenario === "lost" && grants === 2) throw new TypeError("fetch failed");
+        if (scenario === "disconnected" && grants === 2) {
+          for (let i = 0; i < 100; i++) {
+            if ((await member(originalMemberId)).body.resumeUntil) break;
+            await sleep(20);
+          }
+          assert.ok((await member(originalMemberId)).body.resumeUntil);
+        }
+        return issue(request);
+      };
       const client = createClient(options);
       const pending = client.join(roomId, { signal: abort.signal });
       if (scenario.startsWith("cancel")) {

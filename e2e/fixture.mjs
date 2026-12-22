@@ -105,46 +105,66 @@ export async function start(t, appOrigin) {
   setDefaultCACertificates([cert]);
   const issuer = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const tenants = [tenant(), tenant()];
-  const server = spawn("../target/debug/session-server", [], {
-    stdio: ["pipe", "ignore", "inherit"],
-  });
-  processes.push(server);
-  server.stdin.end(
-    JSON.stringify({
-      endpoint,
-      origin,
-      appOrigin: appOrigin ?? origin,
-      signalUrl,
-      audience,
-      key,
-      cert,
-      signingKey: issuer.privateKey.export({ type: "pkcs8", format: "pem" }),
-      verificationKey: issuer.publicKey.export({ type: "spki", format: "pem" }),
-      credentials: tenants.map((v) => v.record),
-    }),
-  );
-  async function api(path, body, index = 0, id = randomUUID()) {
+  const config = {
+    endpoint,
+    origin,
+    appOrigin: appOrigin ?? origin,
+    signalUrl,
+    audience,
+    key,
+    cert,
+    signingKey: issuer.privateKey.export({ type: "pkcs8", format: "pem" }),
+    verificationKey: issuer.publicKey.export({ type: "spki", format: "pem" }),
+    credentials: tenants.map((v) => v.record),
+  };
+  function launch(address = origin) {
+    const child = spawn("../target/debug/session-server", [], {
+      stdio: ["pipe", "ignore", "inherit"],
+    });
+    processes.push(child);
+    child.stdin.end(JSON.stringify({ ...config, origin: address }));
+    return child;
+  }
+
+  async function ready(server) {
+    for (let i = 0; ; i++) {
+      if (
+        await fetch(origin).then(
+          () => true,
+          () => false,
+        )
+      )
+        break;
+      assert(i < 300 && server.exitCode === null, "control did not start");
+      await sleep(100);
+    }
+  }
+  let server = launch();
+  await ready(server);
+
+  async function restart() {
+    const exited = once(server, "exit");
+    server.kill("SIGKILL");
+    await exited;
+    server = launch();
+    await ready(server);
+  }
+
+  async function secondServer() {
+    return launch("https://127.0.0.1:" + (await port()));
+  }
+
+  async function api(path, body, index = 0, id = randomUUID(), scheme = "Bearer ") {
     const response = await fetch(origin + "/v1/rooms" + path, {
       method: body ? "POST" : "GET",
       headers: {
-        authorization: "Bearer " + tenants[index].bearer,
+        authorization: scheme + tenants[index].bearer,
         "content-type": "application/json",
         "idempotency-key": id,
       },
       body: JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() };
-  }
-  for (let i = 0; ; i++) {
-    if (
-      await fetch(origin).then(
-        () => true,
-        () => false,
-      )
-    )
-      break;
-    assert(i < 100 && server.exitCode === null, "control did not start");
-    await sleep(100);
   }
   async function room() {
     const id = randomUUID();
@@ -167,6 +187,27 @@ export async function start(t, appOrigin) {
       assert.equal(response.status, 201);
       validate("Grant", response.body);
       return response.body;
+    }
+    async function storeEnded(ids, revision) {
+      const prefix = "/v1/" + tenantId + "/rooms/" + roomId + "/";
+      const encoded = (text) => Buffer.from(text).toString("base64");
+      const put = (path, value) => ({
+        request_put: { key: encoded(prefix + path), value: encoded(JSON.stringify(value)) },
+      });
+      const ended = {
+        owner: 0,
+        resume_until: null,
+        reason: "left",
+        permissions: { publish: true, subscribe: true },
+      };
+      const success = ids.map((id) => put("members/" + id, ended));
+      success.push(put("revision", revision));
+      const response = await fetch(endpoint + "/v3/kv/txn", {
+        method: "POST",
+        body: JSON.stringify({ success }),
+      });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).succeeded, true);
     }
     function ledger() {
       const prefix = "/v1/" + tenantId + "/rooms/" + roomId + "/";
@@ -191,9 +232,10 @@ export async function start(t, appOrigin) {
     return {
       roomId,
       ledger,
+      storeEnded,
       options: { signalUrl, audience, getGrant },
       member: (id, index) => api("/" + roomId + "/members/" + id, undefined, index),
     };
   }
-  return { origin, room, cert };
+  return { origin, room, cert, api, restart, secondServer };
 }
