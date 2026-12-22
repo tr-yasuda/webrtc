@@ -10,6 +10,17 @@ module retryTests {
     canWake(99, 99, 100, false), not(canWake(100, 99, 100, false)),
     not(canWake(99, 99, 100, true)),
   })
+  run lateRecoveryErrorAfterLeaveTest = {
+    val leaving = normal.with("leaving", true)
+    assert(all {
+      Set("AUTH_UNAVAILABLE", "GRANT_EXPIRED", "GRANT_REVOKED", "STALE_GENERATION",
+        "CONNECTION_EXPIRED", "CAPACITY_EXHAUSTED").forall(code =>
+          decide(code, leaving) == "lookupOnly" and
+          decide(code, leaving.with("newAttempt", true)) == "lookupOnly"),
+      decide("MEMBER_ENDED", leaving) == "confirm",
+      decide("AUTH_UNAVAILABLE", leaving.with("ended", true)) == "confirm",
+    })
+  }
   run errorTest = assert(all {
     decide("GRANT_EXPIRED", normal.with("newAttempt", true)) == "refreshAndRestart",
     decide("GRANT_REVOKED", normal) == "refresh",
@@ -18,7 +29,6 @@ module retryTests {
     decide("GRANT_REVOKED", { ...normal, ended: true, retryAfter: 500 }) == "end",
     decide("GRANT_REVOKED", { ...normal, leaving: true, retryAfter: 1 }) == "lookupOnly",
     decide("GRANT_REVOKED", normal.with("ended", true)) == "end",
-    decide("MEMBER_ENDED", normal.with("leaving", true)) == "confirm",
     Set("GRANT_INVALID", "PROOF_INVALID", "UNAUTHENTICATED").forall(c => decide(c, normal) == "closeAndReport"),
     Set("AUTH_UNAVAILABLE", "INTERNAL_UNAVAILABLE", "CAPACITY_EXHAUSTED").forall(c =>
       decide(c, normal) == "retrySame" and decide(c, normal.with("newAttempt", true)) == "retryNew"),

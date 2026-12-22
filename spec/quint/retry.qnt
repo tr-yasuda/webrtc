@@ -16,6 +16,7 @@ module retry {
   type Context = { retryAfter: int, ended: bool, leaving: bool, newAttempt: bool }
   pure def decide(code: str, c: Context): str =
     if (code == "MEMBER_ENDED" or c.ended) (if (c.leaving) "confirm" else "end")
+    else if (c.leaving) "lookupOnly"
     else if (code == "GRANT_REVOKED" and c.retryAfter >= 0) "lookupOnly"
     else if (Set("GRANT_EXPIRED", "GRANT_REVOKED").contains(code))
       (if (c.newAttempt) "refreshAndRestart" else "refresh")
