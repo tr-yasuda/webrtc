@@ -16,6 +16,7 @@ verify authority
 verify signaling
 verify recoveryWindow
 verify joinOutcome
+verify joinSession --temporal=canExit
 verify playback
 verify egress
 verify keys
