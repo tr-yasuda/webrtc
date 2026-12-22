@@ -26,5 +26,12 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
+      - name: Cache the Lean toolchain and Veil workspace
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: spec/.cache/.quint/veil
+          # モデルと証明の変更は Quint が内容に基づいて判定する。
+          key: veil-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'spec/pnpm-lock.yaml') }}
+
       - name: Run specification checks in the Nix development shell
         run: nix develop path:./nix --command moon run spec:check
