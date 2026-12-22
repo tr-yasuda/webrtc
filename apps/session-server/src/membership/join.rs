@@ -104,9 +104,6 @@ impl Membership {
             jti: &request.jti,
         };
         let mut room = self.ledger.read(target, Some(&binding)).await?;
-        if now() / 1000 >= request.expires_at {
-            return Err(Failure("GRANT_EXPIRED"));
-        }
         let current = room.participation(&binding)?;
         let command = if cancel {
             Command::Cancel { socket }
@@ -116,20 +113,19 @@ impl Membership {
                 socket,
             }
         };
-        let (current, expiry) = current.decide(Command::Expire { now: now() });
-        if matches!(expiry, Outcome::Ended(_)) {
-            let id = current.member().ok_or(Failure("INTERNAL_UNAVAILABLE"))?;
+        let applied_at = now();
+        check_application(applied_at, request.expires_at)?;
+        let (next, outcome) = decide_admission(current, command, applied_at);
+        if matches!(outcome, Outcome::Ended(_)) {
+            let id = next.member().ok_or(Failure("INTERNAL_UNAVAILABLE"))?;
             room.members
                 .get_mut(&id)
                 .ok_or(Failure("INTERNAL_UNAVAILABLE"))?
-                .apply(current);
+                .apply(next);
             room.revision += 1;
             self.ledger.commit(&room, Some(id), None).await?;
             return Err(Failure("MEMBER_ENDED"));
         }
-        let (next, outcome) = current.decide(command);
-        let applied_at = now();
-        check_application(applied_at, request.expires_at)?;
         let record = JoinRecord {
             applied_at: Some(applied_at),
             member: next.member(),
@@ -177,6 +173,18 @@ impl Membership {
     }
 }
 
+fn decide_admission(
+    current: Participation,
+    command: Command,
+    applied_at: u64,
+) -> (Participation, Outcome) {
+    let expiry = current.decide(Command::Expire { now: applied_at });
+    if matches!(expiry.1, Outcome::Ended(_)) {
+        return expiry;
+    }
+    current.decide(command)
+}
+
 fn check_application(at: u64, expires_at: u64) -> Result<(), Failure> {
     const CLOCK_SKEW_MS: u64 = 100;
     if at.saturating_add(CLOCK_SKEW_MS) >= expires_at.saturating_mul(1000) {
@@ -195,6 +203,32 @@ fn check_capacity(active: usize) -> Result<(), Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_retry_cannot_clear_recovery_expiry_at_application_time() {
+        let member = Uuid::new_v4();
+        let disconnected = Participation::Active {
+            member,
+            owner: 1,
+            deadline: Some(61_000),
+        };
+        let retry = Command::Join {
+            candidate: Uuid::new_v4(),
+            socket: 2,
+        };
+        assert_eq!(
+            decide_admission(disconnected, retry, 60_999).1,
+            Outcome::Admitted(member)
+        );
+        for at in [61_000, 61_001] {
+            let (next, outcome) = decide_admission(disconnected, retry, at);
+            assert_eq!(
+                outcome,
+                Outcome::Ended(room_membership::EndReason::RecoveryExpired)
+            );
+            assert_eq!(next.owner(), None);
+        }
+    }
 
     #[test]
     fn first_application_accounts_for_clock_skew() {
