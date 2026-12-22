@@ -133,3 +133,26 @@ test("cleanup of a canceled join preserves a newer join for the same room", asyn
     connect.mockRestore();
   }
 });
+
+test("a backward wall clock adjustment does not extend the join retry window", async () => {
+  vi.useFakeTimers();
+  try {
+    const asked = Promise.withResolvers<void>();
+    const getGrant = vi.fn(async () => {
+      asked.resolve();
+      throw new SfuError("AUTH_UNAVAILABLE", 120000);
+    });
+    const client = createClient({ signalUrl, audience: "test", getGrant });
+    const result = client.join(crypto.randomUUID()).catch((error) => error.code);
+    await asked.promise;
+    await vi.advanceTimersByTimeAsync(0);
+    vi.setSystemTime(Date.now() - 60000);
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(getGrant).toHaveBeenCalledTimes(1);
+    expect(await Promise.race([result, Promise.resolve("still waiting")])).toBe(
+      "JOIN_OUTCOME_UNKNOWN",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});

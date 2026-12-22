@@ -95,13 +95,12 @@ export class JoinAttempt {
     const recovering = !recoveringForLeave && request.recovering;
     let joinSent = recoveringForLeave || !!recovering;
     let interval = 250;
-    let retryUntil = Date.now() + JOIN_TIMEOUT_MS;
-    while (Date.now() < retryUntil) {
+    let retryUntil = performance.now() + JOIN_TIMEOUT_MS;
+    const remainingMs = () => Math.max(0, Math.ceil(retryUntil - performance.now()));
+    while (remainingMs() > 0) {
       const canceling = recoveringForLeave || signal?.aborted === true;
       if (canceling && (!joinSent || recovering)) throw new SfuError("ABORTED");
-      const deadline = AbortSignal.timeout(
-        Math.min(ATTEMPT_TIMEOUT_MS, Math.max(0, retryUntil - Date.now())),
-      );
+      const deadline = AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remainingMs()));
       const stop = signal && !canceling ? AbortSignal.any([signal, deadline]) : deadline;
       let minimum = 0;
       let channel: Channel | undefined;
@@ -125,7 +124,7 @@ export class JoinAttempt {
           ...(canceling ? { cancel: true } : {}),
         });
         if (!joinSent) {
-          retryUntil = Date.now() + JOIN_TIMEOUT_MS;
+          retryUntil = performance.now() + JOIN_TIMEOUT_MS;
           joinSent = true;
         }
         const reply = await channel.receive("session.join", this.id);
@@ -148,9 +147,11 @@ export class JoinAttempt {
       } finally {
         stop.removeEventListener("abort", interrupt);
       }
-      const remaining = Math.max(0, retryUntil - Date.now());
       const jitter = interval / 2 + Math.floor(Math.random() * (interval / 2 + 1));
-      await sleep(Math.min(remaining, Math.max(minimum, jitter)), canceling ? undefined : signal);
+      await sleep(
+        Math.min(remainingMs(), Math.max(minimum, jitter)),
+        canceling ? undefined : signal,
+      );
       interval = Math.min(MAX_RETRY_DELAY_MS, interval * 2);
     }
     throw new SfuError("JOIN_OUTCOME_UNKNOWN");
