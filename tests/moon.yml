@@ -1,0 +1,4 @@
+tasks:
+  check:
+    command: bash check.sh
+    deps: [spec:install]

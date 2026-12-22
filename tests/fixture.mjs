@@ -1,0 +1,186 @@
+import { execFileSync, spawn } from "node:child_process";
+import { createHash, randomBytes, randomUUID, generateKeyPairSync } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setDefaultCACertificates } from "node:tls";
+import { setTimeout as sleep } from "node:timers/promises";
+import assert from "node:assert/strict";
+import { validate } from "../spec/protocol/registry.ts";
+
+async function port() {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  server.close();
+  return port;
+}
+
+function tenant() {
+  const secret = randomBytes(32);
+  const id = randomUUID();
+  return {
+    bearer: id + "." + secret.toString("base64url"),
+    record: {
+      id,
+      tenant: randomUUID(),
+      digest: createHash("sha256").update(secret).digest("hex"),
+      expires: Math.floor(Date.now() / 1000) + 3600,
+      operations: ["create", "grant", "read"],
+    },
+  };
+}
+
+export async function start(t, appOrigin) {
+  const directory = mkdtempSync(join(tmpdir(), "join-"));
+  const processes = [];
+  t.after(async () => {
+    for (const child of processes.reverse()) {
+      if (child.exitCode === null && child.signalCode === null) {
+        const done = once(child, "exit");
+        child.kill();
+        await done;
+      }
+    }
+    rmSync(directory, { recursive: true });
+  });
+  const endpoint = "http://127.0.0.1:" + (await port());
+  const peer = "http://127.0.0.1:" + (await port());
+  const db = spawn(
+    "etcd",
+    [
+      "--data-dir",
+      directory,
+      "--listen-client-urls",
+      endpoint,
+      "--advertise-client-urls",
+      endpoint,
+      "--listen-peer-urls",
+      peer,
+      "--initial-advertise-peer-urls",
+      peer,
+      "--initial-cluster",
+      "default=" + peer,
+    ],
+    { stdio: "ignore" },
+  );
+  processes.push(db);
+  for (let i = 0; ; i++) {
+    if (
+      await fetch(endpoint + "/health").then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    assert(i < 100 && db.exitCode === null, "etcd did not start");
+    await sleep(100);
+  }
+  const origin = "https://127.0.0.1:" + (await port());
+  const signalUrl = origin.replace("https:", "wss:") + "/v1/signal";
+  const audience = "test-sfu";
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const key = privateKey.export({ type: "pkcs8", format: "pem" });
+  const cert = execFileSync(
+    "bash",
+    [
+      "-c",
+      'cat | openssl req "$@"',
+      "req",
+      "-x509",
+      "-new",
+      "-key",
+      "/dev/stdin",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=IP:127.0.0.1",
+      "-days",
+      "1",
+    ],
+    { input: key, encoding: "utf8" },
+  );
+  setDefaultCACertificates([cert]);
+  const issuer = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const tenants = [tenant(), tenant()];
+  const server = spawn("target/debug/room-control", [], { stdio: ["pipe", "ignore", "inherit"] });
+  processes.push(server);
+  server.stdin.end(
+    JSON.stringify({
+      endpoint,
+      origin,
+      appOrigin: appOrigin ?? origin,
+      signalUrl,
+      audience,
+      key,
+      cert,
+      signingKey: issuer.privateKey.export({ type: "pkcs8", format: "pem" }),
+      verificationKey: issuer.publicKey.export({ type: "spki", format: "pem" }),
+      credentials: tenants.map((v) => v.record),
+    }),
+  );
+  async function api(path, body, index = 0, id = randomUUID()) {
+    const response = await fetch(origin + "/v1/rooms" + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        authorization: "Bearer " + tenants[index].bearer,
+        "content-type": "application/json",
+        "idempotency-key": id,
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+  for (let i = 0; ; i++) {
+    if (
+      await fetch(origin).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+    assert(i < 100 && server.exitCode === null, "control did not start");
+    await sleep(100);
+  }
+  async function room() {
+    const id = randomUUID();
+    const result = await api("", {}, 0, id);
+    assert.equal(result.status, 201);
+    validate("Room", result.body);
+    assert.deepEqual(await api("", {}, 0, id), result);
+    const { roomId, tenantId } = result.body;
+    assert.equal(tenantId, tenants[0].record.tenant);
+    async function getGrant({ publicKey }) {
+      const body = {
+        purpose: "join",
+        subject: "fixture",
+        publicKey,
+        permissions: { publish: true, subscribe: true },
+      };
+      const path = "/" + roomId + "/grants";
+      assert.equal((await api(path, body, 1)).status, 404);
+      const response = await api(path, body);
+      assert.equal(response.status, 201);
+      validate("Grant", response.body);
+      return response.body;
+    }
+    function ledger() {
+      return JSON.parse(
+        execFileSync(
+          "etcdctl",
+          ["--endpoints", endpoint, "get", "/v1/" + tenantId + "/rooms/" + roomId, "--print-value-only"],
+          { encoding: "utf8" },
+        ),
+      );
+    }
+    return {
+      roomId,
+      ledger,
+      options: { signalUrl, audience, getGrant },
+      member: (id, index) => api("/" + roomId + "/members/" + id, undefined, index),
+    };
+  }
+  return { origin, room, cert };
+}

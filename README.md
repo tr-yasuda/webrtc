@@ -2,6 +2,8 @@
 
 [SFU の形式仕様](spec/README.md)では、公開・購読とサーバーの交換を Lean 4 と Quint で検証します。
 
+[TypeScript SDK](sdk/client.ts) と [Rust サーバー](control/src/main.rs) で、Room の作成、参加許可の発行、入室、取消、退出をローカルで試せます。メディアの公開と購読はまだ実装していません。
+
 ## 開発環境
 
 x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flakes` を有効にした Nix を使います。
@@ -15,6 +17,7 @@ nix develop path:./nix
 
 ```sh
 moon run spec:check
+moon run session:check
 ```
 
 [moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification.md) に個別のコマンドをまとめています。

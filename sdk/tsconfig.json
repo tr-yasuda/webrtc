@@ -1,0 +1,5 @@
+{
+  "extends": "../spec/tsconfig.json",
+  "compilerOptions": { "types": [], "lib": ["es2024","dom"], "module": "esnext", "moduleResolution": "bundler" },
+  "include": ["*.ts"]
+}

@@ -35,3 +35,6 @@ jobs:
 
       - name: Run specification checks in the Nix development shell
         run: nix develop path:./nix --command moon run spec:check
+
+      - name: Check session conformance over HTTPS and WSS
+        run: nix develop path:./nix --command moon run session:check
