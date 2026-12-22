@@ -35,7 +35,9 @@ Lean のモジュールは `Sfu/PubSub.lean`、Quint は `pubsub.qnt` や `joinO
 
 ## コミットと PR
 
-- 新しいブランチに `codex/` を付けない。変更の目的が分かる名前を使う。
+- 新しいブランチは `<type>/<scope>-<変更内容>` の形式で、PR タイトルの type と scope に合わせる。
+  たとえば `feat(session)` なら `feat/session-join-leave`、`fix(session)` なら `fix/session-stale-disconnect` とする。
+  scope がない場合は `docs/update-readme` のように `<type>/<変更内容>` とする。`codex/` は付けない。
 - コミット件名と PR タイトルは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) に従う。
   `fix(session): 復旧後に届いた旧接続の切断通知を無視する` のように説明を日本語で書く。
 - `main` へのマージは squash のみで、既定の件名は PR タイトルになる。タイトルには差分全体の目的を書く。
