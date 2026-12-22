@@ -1,0 +1,7 @@
+tasks:
+  build:
+    command: pnpm run build
+    deps: [spec:install]
+  test:
+    command: pnpm test
+    deps: [spec:install]

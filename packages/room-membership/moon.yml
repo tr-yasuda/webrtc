@@ -1,0 +1,4 @@
+tasks:
+  test:
+    command: cargo nextest run --locked -p room-membership
+    deps: [spec:install]

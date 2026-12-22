@@ -30,6 +30,16 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
     assert.notEqual(first.memberId, second.memberId);
     await second.leave();
   });
+  await t.test("the management API challenges missing credentials", async () => {
+    const result = await fetch(origin + "/v1/rooms", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: "{}",
+    });
+    assert.equal(result.status, 401);
+    assert.equal(result.headers.get("www-authenticate"), "Bearer");
+    assert.deepEqual(await result.json(), { error: { code: "UNAUTHENTICATED" } });
+  });
   const traces = {
     normal: "joinedTest",
     lost: "responseLostTest",

@@ -7,6 +7,7 @@ printf '%s\n' '{"private":true,"type":"module"}' > "$work/package.json"
 pnpm --dir "$work" add --offline --ignore-scripts "$work"/*.tgz
 cat >"$work/client.ts" <<'TS'
 import {createClient, type Client, type RoomHandle} from "@webrtc/javascript-sdk";
+if (!import.meta.resolve("@webrtc/javascript-sdk").startsWith(new URL("./node_modules/", import.meta.url).href)) throw new Error("unexpected SDK location");
 const client: Client = createClient({
   signalUrl: "wss://session.example/v1/signal",
   audience: "example",

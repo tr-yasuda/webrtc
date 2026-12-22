@@ -1,0 +1,21 @@
+[package]
+name = "session-server"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+base64 = "0.22"
+etcd-client = "0.18"
+jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+subtle = "2"
+tokio = { version = "1", features = ["full"] }
+uuid.workspace = true
+rand = "0.9"
+
+room-membership = { path = "../../packages/room-membership" }

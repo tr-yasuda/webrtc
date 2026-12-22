@@ -1,4 +1,62 @@
 tasks:
-  check:
-    command: bash check.sh
+  rust:
+    command: cargo nextest run --locked --workspace
     deps: [spec:install]
+  clippy:
+    command: cargo clippy --locked --all-targets --workspace -- -D warnings
+  rustfmt:
+    command: cargo fmt --all --check
+  doctest:
+    command: cargo test --locked --workspace --doc
+  fuzzfmt:
+    command: cargo fmt --manifest-path ../fuzz/Cargo.toml --check
+  fuzz-counter:
+    script: cargo fuzz run --sanitizer none wire_counter -- -runs=1000
+    options:
+      runFromWorkspaceRoot: true
+  fuzz-membership:
+    script: cargo fuzz run --sanitizer none membership -- -runs=10000 -max_len=128
+    options:
+      runFromWorkspaceRoot: true
+  types:
+    command: pnpm run tsgo -p tsconfig.json
+    deps: [javascript-sdk:build]
+    options:
+      runFromWorkspaceRoot: true
+  lint:
+    command: pnpm run lint --deny-warnings packages/javascript-sdk/src packages/javascript-sdk/test tests vitest.config.ts
+    deps: [spec:install]
+    options:
+      runFromWorkspaceRoot: true
+  format:
+    command: pnpm run fmt --check packages/javascript-sdk/src packages/javascript-sdk/test packages/javascript-sdk/package.json tests/protocol tests/session vitest.config.ts package.json tsconfig.json
+    deps: [spec:install]
+    options:
+      runFromWorkspaceRoot: true
+  vitest:
+    command: pnpm exec vitest run
+    deps: [javascript-sdk:build]
+    options:
+      runFromWorkspaceRoot: true
+  consumer:
+    command: bash tests/session/consumer.sh
+    deps: [javascript-sdk:build]
+    options:
+      runFromWorkspaceRoot: true
+  session:
+    command: node --test tests/session/session.mjs
+    deps: [session-server:build, javascript-sdk:build, spec:join-traces]
+    env:
+      JOIN_TRACES: '$workspaceRoot/.cache/traces'
+    options:
+      runFromWorkspaceRoot: true
+  browser:
+    command: node --test tests/session/browser.mjs
+    deps: [session-server:build, javascript-sdk:build]
+    options:
+      runFromWorkspaceRoot: true
+  check:
+    command: noop
+    deps: [types, lint, format, vitest, rustfmt, fuzzfmt, clippy, rust, doctest, fuzz-counter, fuzz-membership, session, consumer]
+    options:
+      runDepsInParallel: false

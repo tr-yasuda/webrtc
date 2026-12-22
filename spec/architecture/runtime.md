@@ -1,6 +1,10 @@
 # Rust と TypeScript の実装境界
 
-アプリサーバーと SDK は [公開 API](../session/api.md) と [シグナリング](../protocol/README.md) を実装する。Rust の各プロセスは境界をまたぐときに同じ ID と版を使う。接続先のホスト名を参加 ID に含めない。
+アプリサーバーと [JavaScript SDK](../../packages/javascript-sdk) は [公開 API](../session/api.md) と [シグナリング](../protocol/README.md) を使う。Rust の各プロセスは境界をまたぐときに同じ ID と版を使う。接続先のホスト名を参加 ID に含めない。
+
+[session-server](../../apps/session-server) は管理 API と WSS を受け持つ。[room-membership](../../packages/room-membership) が参加要求ごとに所有者と終了条件を判定し、session-server が etcd への書き込みを確定してから結果を返す。取消が入室より先に届いたときも、同じ要求が後から参加者を作らないように取消結果を保存してから `NOT_FOUND` を返す。
+
+現在の実装はメディア接続前の入退室までを扱う。以下はメディア接続を含む設計で、接続先 SFU の選択と SDP 交換は session-server が担当し、メディアは SFU が転送する。
 
 | 実装単位 | 入力から結果までの責任 |
 |---|---|

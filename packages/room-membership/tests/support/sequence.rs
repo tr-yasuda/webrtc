@@ -7,7 +7,7 @@ pub fn check(actions: &[u8]) {
     for (i, action) in actions.iter().enumerate() {
         let socket = u64::from(action >> 4) + 1;
         let command = match action % 8 {
-            0 | 1 | 2 => Command::Join {
+            0..=2 => Command::Join {
                 socket,
                 candidate: Uuid::from_u128(i as u128 + 1),
             },

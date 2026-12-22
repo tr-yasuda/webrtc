@@ -15,9 +15,12 @@ nix develop path:./nix
 
 ```sh
 moon run spec:check
+moon run tests:check
 ```
 
 [moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification/formal.md) に個別のコマンドをまとめています。
+
+入室と退出だけを試すには `moon run tests:session` を実行します。テストがローカルで etcd と [session-server](apps/session-server) を起動し、[JavaScript SDK](packages/javascript-sdk) で入室の取消や応答を失った場合の再送も確認します。Chrome がある場合は `moon run tests:browser` でブラウザーから入退室できます。
 
 このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。

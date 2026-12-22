@@ -19,7 +19,8 @@
 | `moon run spec:protocol` | TypeScript の型、JSON Schema、送信サイズを検査する |
 | `moon run spec:lean` | Lean のモデルをビルドする |
 | `moon run spec:test` | 上の 2 項目と Quint の固定テストを実行する |
-| `moon run spec:check` | CI と同じ全検査を実行する。Veil の状態探索と Lean の証明を含む |
+| `moon run spec:check` | 形式仕様を検査する。Veil の状態探索と Lean の証明を含む |
+| `moon run tests:check` | SDK とサーバーの型・書式・プロパティ・fuzzing・入退室の結合試験を実行する |
 
 ## 書式と命名
 

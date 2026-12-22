@@ -6,7 +6,7 @@
     "tsgo": "tsc",
     "lint": "oxlint",
     "fmt": "oxfmt",
-    "test": "vitest run"
+    "test": "pnpm --filter @webrtc/javascript-sdk run build && vitest run"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

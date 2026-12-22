@@ -5,3 +5,6 @@ vcs:
 projects:
   spec: spec
   tests: tests
+  session-server: apps/session-server
+  room-membership: packages/room-membership
+  javascript-sdk: packages/javascript-sdk
