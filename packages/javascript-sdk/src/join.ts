@@ -61,6 +61,8 @@ async function receiveSession(
 
 export class JoinAttempt {
   private sent = false;
+  private retryAt = 0;
+  private cancelRetryAt = 0;
 
   get hasSentJoin() {
     return this.sent;
@@ -105,6 +107,12 @@ export class JoinAttempt {
     while (remainingMs() > 0) {
       const canceling = recoveringForLeave || signal?.aborted === true;
       if (canceling && (!this.sent || recovering)) throw new SfuError("ABORTED");
+      const due = canceling ? this.cancelRetryAt : this.retryAt;
+      const wait = Math.ceil(due - performance.now());
+      if (wait > 0) {
+        await sleep(Math.min(wait, remainingMs()), canceling ? undefined : signal);
+        continue;
+      }
       const deadline = AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remainingMs()));
       const stop = signal && !canceling ? AbortSignal.any([signal, deadline]) : deadline;
       let minimum = 0;
@@ -153,10 +161,9 @@ export class JoinAttempt {
         stop.removeEventListener("abort", interrupt);
       }
       const jitter = interval / 2 + Math.floor(Math.random() * (interval / 2 + 1));
-      await sleep(
-        Math.min(remainingMs(), Math.max(minimum, jitter)),
-        canceling ? undefined : signal,
-      );
+      const next = performance.now() + Math.max(minimum, jitter);
+      if (canceling) this.cancelRetryAt = next;
+      else this.retryAt = next;
       interval = Math.min(MAX_RETRY_DELAY_MS, interval * 2);
     }
     throw new SfuError("JOIN_OUTCOME_UNKNOWN");

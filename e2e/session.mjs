@@ -373,8 +373,8 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
         grants++;
         if (scenario === "login" && grants === 2) throw new SfuError("REAUTH_REQUIRED");
         if (scenario === "unknown" && grants === 2) {
-          const expired = performance.now() + 120001;
-          t.mock.method(performance, "now", () => expired);
+          const now = performance.now.bind(performance);
+          t.mock.method(performance, "now", () => now() + 120001);
           throw new SfuError("AUTH_UNAVAILABLE");
         }
         if (scenario === "lost" && grants === 2) throw new TypeError("fetch failed");
@@ -392,7 +392,6 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
       if (scenario === "login" || scenario === "unknown") {
         const code = scenario === "login" ? "REAUTH_REQUIRED" : "JOIN_OUTCOME_UNKNOWN";
         await assert.rejects(pending, { code });
-        t.mock.restoreAll();
         pending = client.join(roomId);
       }
       if (scenario.startsWith("cancel")) {
