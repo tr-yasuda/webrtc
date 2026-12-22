@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { test } from "vitest";
-import { validate } from "../../spec/protocol/registry.ts";
+import { validate } from "./registry.ts";
 
 test("only UUIDv4 identifies a Join request", () => {
   fc.assert(

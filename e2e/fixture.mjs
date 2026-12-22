@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setDefaultCACertificates } from "node:tls";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { validate } from "../../spec/protocol/registry.ts";
+import { validate } from "../spec/protocol/registry.ts";
 
 async function port() {
   const server = createServer().listen(0, "127.0.0.1");
@@ -105,7 +105,9 @@ export async function start(t, appOrigin) {
   setDefaultCACertificates([cert]);
   const issuer = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const tenants = [tenant(), tenant()];
-  const server = spawn("target/debug/session-server", [], { stdio: ["pipe", "ignore", "inherit"] });
+  const server = spawn("../target/debug/session-server", [], {
+    stdio: ["pipe", "ignore", "inherit"],
+  });
   processes.push(server);
   server.stdin.end(
     JSON.stringify({

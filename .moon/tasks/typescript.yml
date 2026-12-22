@@ -1,0 +1,6 @@
+inheritedBy:
+  language: typescript
+
+tasks:
+  typecheck:
+    command: pnpm run typecheck

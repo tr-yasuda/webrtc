@@ -1,7 +1,7 @@
-use room_membership::{Command, EndReason, Outcome, Participation};
+use super::{Command, Outcome, Participation};
+use quint_trace::{Counter, read_trace};
 use serde::Deserialize;
-use session_contract::{Counter, read_trace};
-use std::{fs, process::Command as Process};
+use std::{fs, path::PathBuf, process::Command as Process};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
@@ -21,15 +21,20 @@ struct Ledger {
 #[test]
 fn quint_join_session() {
     let directory = tempfile::tempdir().unwrap();
-    let result = Process::new("pnpm")
-        .current_dir("../../spec")
-        .args(["run", "join-traces"])
-        .arg(directory.path())
-        .status()
-        .unwrap();
-    assert!(result.success());
+    let traces = if let Some(path) = std::env::var_os("JOIN_TRACES") {
+        PathBuf::from(path)
+    } else {
+        let result = Process::new("pnpm")
+            .current_dir("../../spec")
+            .args(["run", "join-traces"])
+            .arg(directory.path())
+            .status()
+            .unwrap();
+        assert!(result.success());
+        directory.path().to_owned()
+    };
     let mut count = 0;
-    for file in fs::read_dir(directory.path()).unwrap() {
+    for file in fs::read_dir(traces).unwrap() {
         let path = file.unwrap().path();
         let trace = read_trace::<State>(&fs::read(&path).unwrap()).unwrap();
         let mut attempt = Participation::Pending;
@@ -97,25 +102,4 @@ fn quint_join_session() {
         count += 1;
     }
     assert_eq!(count, 8);
-}
-#[test]
-fn earliest_disconnect_sets_the_deadline() {
-    let (active, _) = Participation::Pending.decide(Command::Join {
-        candidate: Uuid::new_v4(),
-        socket: 1,
-    });
-    let (lost, _) = active.decide(Command::Disconnect {
-        socket: 1,
-        at: 1500,
-    });
-    let (duplicate, _) = lost.decide(Command::Disconnect {
-        socket: 1,
-        at: 10000,
-    });
-    assert_eq!(duplicate.deadline(), Some(61000));
-    assert_eq!(duplicate.decide(Command::Expire { now: 60999 }).0, lost);
-    assert_eq!(
-        duplicate.decide(Command::Expire { now: 61000 }).0.reason(),
-        Some(EndReason::RecoveryExpired)
-    );
 }

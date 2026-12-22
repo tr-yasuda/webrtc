@@ -1,0 +1,8 @@
+inheritedBy:
+  languages: [javascript, typescript]
+
+tasks:
+  oxlint:
+    command: pnpm run lint
+  oxfmt:
+    command: pnpm run fmt:check

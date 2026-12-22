@@ -1,0 +1,8 @@
+inheritedBy:
+  language: rust
+
+tasks:
+  rustfmt:
+    command: cargo fmt --check
+  clippy:
+    command: cargo clippy --all-targets --locked -- -D warnings

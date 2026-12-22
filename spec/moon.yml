@@ -1,84 +1,68 @@
+language: typescript
+layer: library
+
 env:
   QUINT_HOME: '$workspaceRoot/spec/.cache/.quint'
 
 tasks:
-  install:
-    command: pnpm install --recursive --frozen-lockfile --ignore-scripts
-
-  types:
-    command: pnpm run types
-    deps: [install]
-
   protocol:
     command: pnpm run protocol
-    deps: [types]
+    deps: [typecheck]
 
   scenarios:
     command: pnpm run scenarios
-    deps: [install]
 
   lean:
     command: lake build
 
+  unit:
+    command: pnpm test
+
   test:
     command: noop
-    deps: [protocol, scenarios, lean]
+    deps: [unit, protocol, scenarios, lean]
 
   verify-sfu:
-    command: ./node_modules/.bin/quint verify quint/sfu.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/sfu.qnt --backend=veil
 
   verify-replay:
-    command: ./node_modules/.bin/quint verify quint/replay.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/replay.qnt --backend=veil
 
   verify-reconnect:
-    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --temporal=reclaimed
-    deps: [install]
+    command: quint verify quint/reconnect.qnt --backend=veil --temporal=reclaimed
 
   verify-ownership:
-    command: ./node_modules/.bin/quint verify quint/ownership.qnt --backend=veil --temporal=released
-    deps: [install]
+    command: quint verify quint/ownership.qnt --backend=veil --temporal=released
 
   verify-authority:
-    command: ./node_modules/.bin/quint verify quint/authority.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/authority.qnt --backend=veil
 
   verify-signaling:
-    command: ./node_modules/.bin/quint verify quint/signaling.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/signaling.qnt --backend=veil
 
   verify-recoveryWindow:
-    command: ./node_modules/.bin/quint verify quint/recoveryWindow.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/recoveryWindow.qnt --backend=veil
 
   verify-joinOutcome:
-    command: ./node_modules/.bin/quint verify quint/joinOutcome.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/joinOutcome.qnt --backend=veil
 
   verify-joinSession:
-    command: ./node_modules/.bin/quint verify quint/joinSession.qnt --backend=veil --temporal=canExit
-    deps: [install]
+    command: quint verify quint/joinSession.qnt --backend=veil --temporal=canExit
 
   verify-playback:
-    command: ./node_modules/.bin/quint verify quint/playback.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/playback.qnt --backend=veil
 
   verify-egress:
-    command: ./node_modules/.bin/quint verify quint/egress.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/egress.qnt --backend=veil
 
   verify-keys:
-    command: ./node_modules/.bin/quint verify quint/keys.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/keys.qnt --backend=veil
 
   verify-keyCache:
-    command: ./node_modules/.bin/quint verify quint/keyCache.qnt --backend=veil
-    deps: [install]
+    command: quint verify quint/keyCache.qnt --backend=veil
 
   verify-evacuation:
-    command: ./node_modules/.bin/quint verify quint/evacuation.qnt --backend=veil --init=start --temporal=completes
-    deps: [install]
+    command: quint verify quint/evacuation.qnt --backend=veil --init=start --temporal=completes
 
   models:
     command: noop
@@ -101,28 +85,22 @@ tasks:
       runDepsInParallel: false
 
   prove-loopback:
-    command: ./node_modules/.bin/quint verify quint/sfu.qnt --backend=veil --invariant=noLoopback --proofs=proofs/Loopback.lean
-    deps: [install]
+    command: quint verify quint/sfu.qnt --backend=veil --invariant=noLoopback --proofs=proofs/Loopback.lean
 
   prove-departure:
-    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --invariant=departed --proofs=proofs/Departure.lean
-    deps: [install]
+    command: quint verify quint/reconnect.qnt --backend=veil --invariant=departed --proofs=proofs/Departure.lean
 
   prove-microphone:
-    command: ./node_modules/.bin/quint verify quint/reconnect.qnt --backend=veil --invariant=microphone --proofs=proofs/Microphone.lean
-    deps: [install]
+    command: quint verify quint/reconnect.qnt --backend=veil --invariant=microphone --proofs=proofs/Microphone.lean
 
   prove-recorded:
-    command: ./node_modules/.bin/quint verify quint/authority.qnt --backend=veil --invariant=recorded --proofs=proofs/Recorded.lean
-    deps: [install]
+    command: quint verify quint/authority.qnt --backend=veil --invariant=recorded --proofs=proofs/Recorded.lean
 
   prove-egress:
-    command: ./node_modules/.bin/quint verify quint/egress.qnt --backend=veil --invariant=egressSafe --proofs=proofs/Egress.lean
-    deps: [install]
+    command: quint verify quint/egress.qnt --backend=veil --invariant=egressSafe --proofs=proofs/Egress.lean
 
   prove-joinSession:
-    command: ./node_modules/.bin/quint verify quint/joinSession.qnt --backend=veil --invariant=uniqueMember --proofs=proofs/JoinSession.lean
-    deps: [install]
+    command: quint verify quint/joinSession.qnt --backend=veil --invariant=uniqueMember --proofs=proofs/JoinSession.lean
 
   proofs:
     command: noop
@@ -138,11 +116,10 @@ tasks:
 
   check:
     command: noop
-    deps: [test, models, proofs]
+    deps: [oxlint, oxfmt, test, models, proofs]
     options:
       # models と proofs は同じ Lean 作業領域に書き込むため、並行実行しない。
       runDepsInParallel: false
 
   join-traces:
     command: pnpm run join-traces $workspaceRoot/.cache/traces
-    deps: [install]

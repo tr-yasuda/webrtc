@@ -1,7 +1,15 @@
+language: typescript
+layer: library
+
 tasks:
   build:
     command: pnpm run build
-    deps: [spec:install]
+    inputs: ['src/**/*', 'package.json', 'tsconfig.json', '/tsconfig.json', '/pnpm-lock.yaml']
+    outputs: ['dist']
+    options:
+      cache: true
   test:
     command: pnpm test
-    deps: [spec:install]
+  check:
+    command: noop
+    deps: [typecheck, oxlint, oxfmt, test]

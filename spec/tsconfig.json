@@ -10,5 +10,5 @@
     "resolveJsonModule": true,
     "strict": true
   },
-  "include": ["protocol/**/*.ts"]
+  "include": ["protocol/**/*.ts", "vitest.config.ts"]
 }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
-import { validate } from "../../spec/protocol/registry.ts";
+import { validate } from "../spec/protocol/registry.ts";
 import { start } from "./fixture.mjs";
 import { createClient } from "@webrtc/javascript-sdk";
 

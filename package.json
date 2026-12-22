@@ -4,16 +4,14 @@
   "type": "module",
   "scripts": {
     "tsgo": "tsc",
-    "lint": "pnpm -r run lint && oxlint --deny-warnings tests vitest.config.ts",
-    "fmt": "pnpm -r run fmt && oxfmt tests/protocol tests/session tests/vitest.config.ts vitest.config.ts package.json tsconfig.json",
+    "lint": "oxlint --deny-warnings .moon/workspace.test.mjs vitest.config.ts",
+    "fmt": "oxfmt .moon/workspace.test.mjs vitest.config.ts package.json tsconfig.json",
     "test": "vitest run",
-    "fmt:check": "pnpm -r run fmt:check && oxfmt --check tests/protocol tests/session tests/vitest.config.ts vitest.config.ts package.json tsconfig.json",
-    "typecheck": "pnpm -r run typecheck && tsc --noEmit"
+    "fmt:check": "oxfmt --check .moon/workspace.test.mjs vitest.config.ts package.json tsconfig.json",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "@webrtc/javascript-sdk": "workspace:*",
-    "fast-check": "5.0.1",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "typescript": "7.1.2",

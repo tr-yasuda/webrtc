@@ -11,12 +11,6 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
-      '@webrtc/javascript-sdk':
-        specifier: workspace:*
-        version: link:packages/javascript-sdk
-      fast-check:
-        specifier: 5.0.1
-        version: 5.0.1
       oxfmt:
         specifier: 0.83.0
         version: 0.83.0
@@ -29,6 +23,21 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12))
+
+  e2e:
+    devDependencies:
+      '@webrtc/javascript-sdk':
+        specifier: workspace:*
+        version: link:../packages/javascript-sdk
+      oxfmt:
+        specifier: 0.83.0
+        version: 0.83.0
+      oxlint:
+        specifier: 1.98.0
+        version: 1.98.0
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
 
   packages/javascript-sdk:
     devDependencies:
@@ -62,6 +71,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      fast-check:
+        specifier: 5.0.1
+        version: 5.0.1
       oxfmt:
         specifier: 0.83.0
         version: 0.83.0
@@ -71,6 +83,9 @@ importers:
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12))
 
 packages:
 

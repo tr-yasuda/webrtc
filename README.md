@@ -11,22 +11,31 @@ x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flak
 nix develop path:./nix
 ```
 
-初回とテストツールの更新時に、開発シェルで次のコマンドを実行します。[tests:install](tests/moon.yml) は `cargo install --locked` で cargo-fuzz と cargo-nextest を Cargo のインストール先に導入します。すでに別のバージョンを使っている場合は、同じインストール先のバージョンが切り替わります。
+初回とテストツールの更新時に、開発シェルで次のコマンドを実行します。[workspace:install-tools](moon.yml) は `cargo install --locked` で cargo-fuzz と cargo-nextest を Cargo のインストール先に導入します。すでに別のバージョンを使っている場合は、同じインストール先のバージョンが切り替わります。
 
 ```sh
-moon run tests:install
+moon run workspace:install-tools
 ```
 
 リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。
 
 ```sh
-moon run spec:check
-moon run tests:check
+moon run :check
 ```
 
-[moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification/formal.md) に個別のコマンドをまとめています。
+## 変更する場所と検査方法
 
-入室と退出だけを試すには `moon run tests:session` を実行します。テストがローカルで etcd と [session-server](apps/session-server) を起動し、[JavaScript SDK](packages/javascript-sdk) で入室の取消や応答を失った場合の再送も確認します。Chrome がある場合は `moon run tests:browser` でブラウザーから入退室できます。
+| 対象 | コマンド |
+|---|---|
+| [形式仕様と検証手順](spec/verification/formal.md) | `moon run spec:check` |
+| [管理 API とシグナリング](apps/session-server/src/main.rs) | `moon run session-server:check` |
+| [参加・取消・退出の判定](packages/room-membership/src/lib.rs) | `moon run room-membership:check` |
+| [JavaScript SDK](packages/javascript-sdk/src/index.ts) | `moon run javascript-sdk:check` |
+| [SDK の配布物と入退室の結合試験](e2e/moon.yml) | `moon run e2e:check` |
+
+`moon run e2e:session` は etcd と session-server をローカルで起動し、入室の取消や応答を失った後の再送を検査します。Chrome がある場合は `moon run e2e:browser` でブラウザーからの入退室も確認できます。
+
+## 開発環境の補足
 
 このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。

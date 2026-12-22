@@ -2,7 +2,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-pnpm --dir packages/javascript-sdk pack --pack-destination "$work"
+pnpm --dir ../packages/javascript-sdk pack --pack-destination "$work"
 printf '%s\n' '{"private":true,"type":"module"}' > "$work/package.json"
 pnpm --dir "$work" add --offline --ignore-scripts "$work"/*.tgz
 cat >"$work/client.ts" <<'TS'

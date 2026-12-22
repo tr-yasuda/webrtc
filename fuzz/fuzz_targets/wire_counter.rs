@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use session_contract::Counter;
+use quint_trace::Counter;
 
 fuzz_target!(|value: &str| {
     let actual = serde_json::from_value::<Counter>(serde_json::json!({"#bigint":value}));

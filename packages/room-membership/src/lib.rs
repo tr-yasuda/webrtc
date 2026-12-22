@@ -134,3 +134,42 @@ impl Participation {
         }
     }
 }
+
+#[cfg(test)]
+mod sequence;
+#[cfg(test)]
+mod traces;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    proptest! {
+        #[test]
+        fn replay_never_replaces_a_member_or_reopens_a_terminal_attempt(actions in prop::collection::vec(any::<u8>(),1..129)){
+            sequence::check(&actions)
+        }
+    }
+
+    #[test]
+    fn earliest_disconnect_sets_the_deadline() {
+        let (active, _) = Participation::Pending.decide(Command::Join {
+            candidate: Uuid::new_v4(),
+            socket: 1,
+        });
+        let (lost, _) = active.decide(Command::Disconnect {
+            socket: 1,
+            at: 1500,
+        });
+        let (duplicate, _) = lost.decide(Command::Disconnect {
+            socket: 1,
+            at: 10000,
+        });
+        assert_eq!(duplicate.deadline(), Some(61000));
+        assert_eq!(duplicate.decide(Command::Expire { now: 60999 }).0, lost);
+        assert_eq!(
+            duplicate.decide(Command::Expire { now: 61000 }).0.reason(),
+            Some(EndReason::RecoveryExpired)
+        );
+    }
+}

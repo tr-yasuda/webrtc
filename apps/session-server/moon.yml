@@ -1,3 +1,11 @@
+language: rust
+layer: application
+
 tasks:
   build:
-    command: cargo build --locked -p session-server
+    command: cargo build --locked
+  test:
+    command: cargo nextest run --locked
+  check:
+    command: noop
+    deps: [rustfmt, clippy, build, test]

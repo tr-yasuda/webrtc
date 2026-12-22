@@ -1,0 +1,11 @@
+language: typescript
+layer: tool
+
+tasks:
+  install-tools:
+    command: cargo install --locked cargo-fuzz@0.13.2 cargo-nextest@0.9.151
+  architecture:
+    command: node --test .moon/workspace.test.mjs
+  check:
+    command: noop
+    deps: [architecture, typecheck, oxlint, oxfmt]

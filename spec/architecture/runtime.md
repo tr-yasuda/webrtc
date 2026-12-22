@@ -4,6 +4,22 @@
 
 [session-server](../../apps/session-server) は管理 API と WSS を受け持つ。[room-membership](../../packages/room-membership) が参加要求ごとに所有者と終了条件を判定し、session-server が etcd への書き込みを確定してから結果を返す。取消が入室より先に届いたときも、同じ要求が後から参加者を作らないように取消結果を保存してから `NOT_FOUND` を返す。
 
+## 入退室の実装を変更する場所
+
+[起動処理](../../apps/session-server/src/main.rs)で、各機能のルーターに必要な状態を渡し、同じ HTTPS サーバーに接続する。管理資格の照合は [access](../../apps/session-server/src/access.rs) に集める。
+
+| 操作 | 処理の入口と確定条件 |
+|---|---|
+| Room を作る | [rooms](../../apps/session-server/src/rooms.rs) が Tenant ごとの再送キーと Room の初期版を同じ取引で保存する。 |
+| 参加を許可する | [issue](../../apps/session-server/src/grants/issue.rs) が Room の存在と発行権限を確認して署名する。[verify](../../apps/session-server/src/grants/verify.rs) は検証鍵で許可と提示者を照合する。WSS には署名鍵を渡さない。 |
+| 入室する、取り消す | [join](../../apps/session-server/src/membership/join.rs) が同じ参加要求の結果を照合する。[socket](../../apps/session-server/src/membership/socket.rs) は確定した応答と snapshot を順に送る。 |
+| 退出する、切断を検出する | [leave](../../apps/session-server/src/membership/leave.rs) と [disconnect](../../apps/session-server/src/membership/disconnect.rs) は、[参加状態の変更](../../apps/session-server/src/membership/mod.rs)で所有者を照合する。古い接続の通知では、新しい接続の退出も復旧期限の設定も行わない。 |
+| 参加を照会する | [status](../../apps/session-server/src/membership/status.rs) は管理資格の Tenant に属する Room で Member を探し、状態を返す。 |
+
+[参加台帳](../../apps/session-server/src/membership/ledger.rs)の書き込みは membership 内で完結する。公開する版が変わらない所有者交代でも etcd の更新版を照合する。競合した場合は成功を返さず、SDK が同じ要求 ID で結果を照会する。
+
+## メディア接続を含む役割分担
+
 現在の実装はメディア接続前の入退室までを扱う。以下はメディア接続を含む設計で、接続先 SFU の選択と SDP 交換は session-server が担当し、メディアは SFU が転送する。
 
 | 実装単位 | 入力から結果までの責任 |

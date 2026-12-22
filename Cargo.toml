@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/session-server", "tests/session-contract", "packages/room-membership"]
+members = ["apps/session-server", "packages/quint-trace", "packages/room-membership"]
 exclude = ["fuzz"]
 resolver = "3"
 

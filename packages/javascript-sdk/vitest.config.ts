@@ -4,6 +4,6 @@ export default defineProject({
   test: {
     name: "javascript-sdk",
     environment: "node",
-    include: ["test/**/*.test.ts"],
+    include: ["src/**/*.test.ts"],
   },
 });

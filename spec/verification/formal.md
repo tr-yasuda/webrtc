@@ -13,12 +13,12 @@ moon run spec:check
 | `moon run spec:protocol` | TypeScript の型、[通信仕様と検査例](../protocol/check.ts)、[並行移行](../quint/migrationSnapshot.qnt) の [JSON サイズ](../protocol/migration.ts) |
 | `moon run spec:scenarios` | Quint の固定シナリオと境界テスト |
 | `moon run spec:lean` | Lean のビルド |
-| `moon run spec:test` | 上の 3 タスクを並行して実行 |
+| `moon run spec:test` | 上の 3 タスクと通信形式のプロパティテストを並行して実行 |
 | `moon run spec:verify-sfu` | `sfu.qnt` の全不変条件を検査 |
 | `moon run spec:models` | Veil による状態探索と時間に関する性質の検査 |
 | `moon run spec:proofs` | Quint の遷移を使う Lean の証明 |
 
-`spec:check` は `spec:test`、`spec:models`、`spec:proofs` の順に実行する。後の 2 タスクは Veil の作業領域を共有するため、手動でも並行実行を避ける。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
+`spec:check` は Oxlint と Oxfmt に続いて `spec:test`、`spec:models`、`spec:proofs` の順に実行する。後の 2 タスクは Veil の作業領域を共有するため、手動でも並行実行を避ける。初回は Quint が Veil、専用の Lean ツールチェーンと依存先を取得してビルドする。ネットワーク接続が必要で、ビルド結果は `spec/.cache/.quint` に残る。Apalache や Java は使用しない。
 
 各モデルで `No violation found`、各証明で `Every proof checks` が出て最後まで成功したことを確認する。途中終了した場合は、最初のエラーと、反例があれば初期状態からの操作列を調べる。シナリオは固定した操作列なので、各列を一度ずつ実行する。
 

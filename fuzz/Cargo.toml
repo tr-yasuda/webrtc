@@ -11,7 +11,7 @@ cargo-fuzz = true
 room-membership = { path = "../packages/room-membership" }
 uuid = "1"
 libfuzzer-sys = "0.4"
-session-contract = { path = "../tests/session-contract" }
+quint-trace = { path = "../packages/quint-trace" }
 serde_json = "1"
 
 [[bin]]

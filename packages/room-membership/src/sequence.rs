@@ -1,4 +1,4 @@
-use room_membership::{Command, Participation};
+use super::{Command, Participation};
 use uuid::Uuid;
 
 pub fn check(actions: &[u8]) {

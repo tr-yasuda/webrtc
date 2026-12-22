@@ -29,16 +29,16 @@ jobs:
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       - name: rustfmt
-        run: nix develop path:./nix --command moon run tests:rustfmt tests:fuzzfmt
+        run: nix develop path:./nix --command moon run :rustfmt
 
       - name: Oxfmt
-        run: nix develop path:./nix --command moon run tests:oxfmt
+        run: nix develop path:./nix --command moon run :oxfmt
 
       - name: Oxlint
-        run: nix develop path:./nix --command moon run tests:oxlint
+        run: nix develop path:./nix --command moon run :oxlint
 
       - name: Clippy
-        run: nix develop path:./nix --command moon run tests:clippy tests:fuzz-clippy
+        run: nix develop path:./nix --command moon run :clippy
 
       - name: Cache the Lean toolchain and Veil workspace
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -47,8 +47,14 @@ jobs:
           # モデルと証明の変更は Quint が内容に基づいて判定する。
           key: veil-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'pnpm-lock.yaml') }}
 
-      - name: Run specification checks in the Nix development shell
-        run: nix develop path:./nix --command moon run spec:check
+      - name: Check the project graph and TypeScript types
+        run: nix develop path:./nix --command moon run workspace:architecture :typecheck
+
+      - name: Verify Quint models
+        run: nix develop path:./nix --command moon run spec:models
+
+      - name: Check Lean proofs
+        run: nix develop path:./nix --command moon run spec:proofs
 
       - name: Cache Cargo test tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -58,10 +64,10 @@ jobs:
             .cache/cargo/bin/cargo-fuzz
             .cache/cargo/.crates.toml
             .cache/cargo/.crates2.json
-          key: cargo-tools-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('tests/moon.yml', 'nix/flake.lock') }}
+          key: cargo-tools-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('moon.yml', 'nix/flake.lock') }}
 
       - name: Install nextest and cargo-fuzz with Cargo
-        run: nix develop path:./nix --command moon run tests:install
+        run: nix develop path:./nix --command moon run workspace:install-tools
 
       - name: Check the session server, JavaScript SDK and protocol properties
-        run: nix develop path:./nix --command moon run tests:suite
+        run: nix develop path:./nix --command moon run :test :doctest e2e:check

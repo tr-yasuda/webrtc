@@ -1,0 +1,20 @@
+language: rust
+layer: tool
+
+tasks:
+  counter:
+    script: cargo fuzz run --sanitizer none wire_counter -- -runs=1000
+    options:
+      runFromWorkspaceRoot: true
+  membership:
+    script: cargo fuzz run --sanitizer none membership -- -runs=10000 -max_len=128
+    options:
+      runFromWorkspaceRoot: true
+  test:
+    command: noop
+    deps: [counter, membership]
+    options:
+      runDepsInParallel: false
+  check:
+    command: noop
+    deps: [rustfmt, clippy, test]

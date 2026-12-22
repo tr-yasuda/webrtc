@@ -138,6 +138,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quint-trace"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -209,21 +217,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "session-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "session-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
+ "quint-trace",
  "room-membership",
  "serde_json",
- "session-contract",
  "uuid",
 ]
 

@@ -1,4 +1,12 @@
+language: rust
+layer: library
+
+dependsOn:
+  - id: spec
+    scope: development
+
 tasks:
   test:
-    command: cargo nextest run --locked -p room-membership
-    deps: [spec:install]
+    deps: [spec:join-traces]
+    env:
+      JOIN_TRACES: '$workspaceRoot/.cache/traces'

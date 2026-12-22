@@ -3,8 +3,11 @@ vcs:
   defaultBranch: main
 
 projects:
-  spec: spec
-  tests: tests
-  session-server: apps/session-server
-  room-membership: packages/room-membership
-  javascript-sdk: packages/javascript-sdk
+  sources:
+    workspace: '.'
+    spec: spec
+    e2e: e2e
+    fuzz: fuzz
+  globs:
+    - 'apps/*'
+    - 'packages/*'
