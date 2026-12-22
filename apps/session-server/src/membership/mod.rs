@@ -6,7 +6,7 @@ mod socket;
 mod status;
 use crate::{Failure, access::Credentials, grants::Verifier, rooms::RoomId};
 use axum::{Router, routing::get};
-use ledger::{Ledger, Snapshot};
+use ledger::{Change, Ledger, Snapshot};
 use room_membership::{Command, Outcome};
 use std::sync::{Arc, atomic::AtomicU64};
 use uuid::Uuid;
@@ -68,7 +68,7 @@ impl Session {
             _ => return Err(Failure("STALE_GENERATION")),
         }
         member.apply(next);
-        app.ledger.commit(&room, Some(self.id), None).await?;
+        app.ledger.commit(&room, Change::Member(self.id)).await?;
         Ok(room)
     }
 }

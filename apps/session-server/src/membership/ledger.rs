@@ -1,5 +1,7 @@
 use crate::{Failure, grants::Permissions, rooms::RoomId};
-use etcd_client::{Compare, CompareOp, GetOptions, PutOptions, Txn, TxnOp};
+use etcd_client::{
+    Compare, CompareOp, GetOptions, GetResponse, PutOptions, Txn, TxnOp, TxnOpResponse::Get,
+};
 use room_membership::{EndReason, Participation};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -24,10 +26,10 @@ pub(super) struct Member {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(super) struct JoinRecord {
-    pub(super) applied_at: Option<u64>,
-    pub(super) member: Option<Uuid>,
-    pub(super) canceled: bool,
+struct JoinRecord {
+    applied_at: Option<u64>,
+    member: Option<Uuid>,
+    canceled: bool,
 }
 
 impl Member {
@@ -94,6 +96,19 @@ impl Snapshot {
     }
 }
 
+pub(super) enum Change<'a> {
+    Member(Uuid),
+    Admit {
+        binding: Binding<'a>,
+        member: Uuid,
+        applied_at: u64,
+    },
+    Cancel {
+        binding: Binding<'a>,
+        applied_at: u64,
+    },
+}
+
 pub(super) struct Binding<'a> {
     pub(super) key: &'a str,
     pub(super) jti: &'a str,
@@ -103,6 +118,14 @@ const UNAVAILABLE: Failure = Failure("INTERNAL_UNAVAILABLE");
 
 fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
     serde_json::from_slice(bytes).map_err(|_| UNAVAILABLE)
+}
+
+fn decode_optional<T: DeserializeOwned>(response: &GetResponse) -> Result<Option<T>, Failure> {
+    response
+        .kvs()
+        .first()
+        .map(|row| decode(row.value()))
+        .transpose()
 }
 
 fn put(key: String, value: impl Serialize) -> Result<TxnOp, Failure> {
@@ -197,26 +220,29 @@ impl Ledger {
     ) -> Result<Snapshot, Failure> {
         let prefix = target.prefix();
         let mut db = self.owner.db.clone();
-        let get = |path: &str, opts| TxnOp::get(format!("{prefix}{path}"), opts);
-        let mut reads = vec![get("revision", None), get("active", None)];
+        let get = |path: &str| TxnOp::get(format!("{prefix}{path}"), None);
+        let mut reads = vec![get("revision"), get("active")];
         if let Some(binding) = binding {
-            reads.push(get(&format!("joins/{}", binding.key), None));
-            reads.push(get(&format!("grants/{}", binding.jti), None));
+            reads.push(get(&format!("joins/{}", binding.key)));
+            reads.push(get(&format!("grants/{}", binding.jti)));
         }
         let txn = db
             .txn(Txn::new().and_then(reads))
             .await
             .map_err(|_| UNAVAILABLE)?;
         let results = txn.op_responses();
-        let rows = |i: usize| match results.get(i) {
-            Some(etcd_client::TxnOpResponse::Get(g)) => g.kvs(),
-            _ => &[],
+        let [Get(meta), Get(active), lookups @ ..] = results.as_slice() else {
+            return Err(UNAVAILABLE);
         };
-        let meta = rows(0).first().ok_or(Failure("NOT_FOUND"))?;
-        let join: Option<JoinRecord> = rows(2).first().map(|r| decode(r.value())).transpose()?;
+        let meta = meta.kvs().first().ok_or(Failure("NOT_FOUND"))?;
+        let (join, grant): (Option<JoinRecord>, Option<String>) = match (binding, lookups) {
+            (None, []) => (None, None),
+            (Some(_), [Get(join), Get(grant)]) => (decode_optional(join)?, decode_optional(grant)?),
+            _ => return Err(UNAVAILABLE),
+        };
         let lookup = join.as_ref().and_then(|record| record.member);
         let revision = txn.header().ok_or(UNAVAILABLE)?.revision();
-        let mut members: BTreeMap<Uuid, Member> = match rows(1).first() {
+        let mut members: BTreeMap<Uuid, Member> = match active.kvs().first() {
             Some(index) if index.mod_revision() == meta.mod_revision() => decode(index.value())?,
             _ => self.legacy_members(&prefix, revision).await?,
         };
@@ -247,7 +273,7 @@ impl Ledger {
             revision: decode(meta.value())?,
             members,
             join,
-            grant: rows(3).first().map(|r| decode(r.value())).transpose()?,
+            grant,
         })
     }
 
@@ -321,12 +347,7 @@ impl Ledger {
         Ok(())
     }
 
-    pub(super) async fn commit(
-        &self,
-        state: &Snapshot,
-        changed: Option<Uuid>,
-        binding: Option<(&Binding<'_>, JoinRecord)>,
-    ) -> Result<(), Failure> {
+    pub(super) async fn commit(&self, state: &Snapshot, change: Change<'_>) -> Result<(), Failure> {
         let prefix = state.target.prefix();
         let revision = format!("{prefix}revision");
         // 公開 revision が変わらない所有者の交代も、etcd の更新版で競合を検出する。
@@ -340,16 +361,32 @@ impl Ledger {
             put(revision, state.revision)?,
             put(format!("{prefix}active"), active)?,
         ];
-        if let Some(id) = changed {
+        let changed_member = match &change {
+            Change::Member(id) | Change::Admit { member: id, .. } => Some(*id),
+            Change::Cancel { .. } => None,
+        };
+        if let Some(id) = changed_member {
             writes.push(put(
                 format!("{prefix}members/{id}"),
                 state.members.get(&id).ok_or(UNAVAILABLE)?,
             )?);
         }
-        if let Some((binding, mut record)) = binding {
-            if let Some(at) = state.join.as_ref().and_then(|saved| saved.applied_at) {
-                record.applied_at = Some(at);
-            }
+        if let Change::Admit {
+            binding,
+            applied_at,
+            ..
+        }
+        | Change::Cancel {
+            binding,
+            applied_at,
+        } = change
+        {
+            let first_applied_at = state.join.as_ref().and_then(|record| record.applied_at);
+            let record = JoinRecord {
+                applied_at: Some(first_applied_at.unwrap_or(applied_at)),
+                member: changed_member,
+                canceled: changed_member.is_none(),
+            };
             writes.push(put(format!("{prefix}joins/{}", binding.key), record)?);
             writes.push(put(format!("{prefix}grants/{}", binding.jti), binding.key)?);
         }
@@ -358,7 +395,7 @@ impl Ledger {
             .and_then(writes);
         let result = self.owner.db.clone().txn(tx).await;
         // 応答を失っても取引が確定した可能性がある。通知先は台帳を再読して版を照合する。
-        if changed.is_some() {
+        if changed_member.is_some() {
             let _ = self.changes.send((state.target, state.revision));
         }
         if !result.map_err(|_| UNAVAILABLE)?.succeeded() {
