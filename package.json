@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "@webrtc/javascript-sdk": "workspace:*",
     "fast-check": "5.0.1",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",

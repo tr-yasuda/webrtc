@@ -1,0 +1,49 @@
+import { test, expect, vi } from "vitest";
+import * as fc from "fast-check";
+import { createClient } from "@webrtc/javascript-sdk";
+
+const signalUrl = "wss://session.example/v1/signal";
+test("aborting before join never asks for a grant", async () => {
+  const getGrant = vi.fn();
+  const client = createClient({ signalUrl, audience: "test", getGrant });
+  await expect(
+    client.join(crypto.randomUUID(), { signal: AbortSignal.abort() }),
+  ).rejects.toMatchObject({ code: "ABORTED" });
+  expect(getGrant).not.toHaveBeenCalled();
+});
+test("parallel calls share a request without sharing it across clients", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 2, max: 12 }),
+      fc.uuid({ version: 4 }),
+      async (count, id) => {
+        const keys = new Set<string>();
+        const getGrant = vi.fn(async ({ publicKey }: { publicKey: JsonWebKey }) => {
+          keys.add(JSON.stringify(publicKey));
+          throw new Error("not signed in");
+        });
+        const options = { signalUrl, audience: "test", getGrant };
+        const a = createClient(options),
+          b = createClient(options);
+        const results = await Promise.allSettled([
+          ...Array.from({ length: count }, () => a.join(id)),
+          b.join(id),
+        ]);
+        expect(results.every((r) => r.status === "rejected")).toBe(true);
+        expect(getGrant).toHaveBeenCalledTimes(2);
+        expect(keys.size).toBe(2);
+      },
+    ),
+    { numRuns: 32 },
+  );
+});
+test("a grant for another signaling URL is never presented", async () => {
+  const getGrant = async () => ({
+    signalUrl: "wss://other.example",
+    token: "not.a.grant",
+    expiresAt: 0,
+  });
+  await expect(
+    createClient({ signalUrl, audience: "test", getGrant }).join(crypto.randomUUID()),
+  ).rejects.toMatchObject({ code: "GRANT_INVALID" });
+});

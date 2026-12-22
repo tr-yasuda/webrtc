@@ -1,0 +1,14 @@
+[package]
+name = "room-membership"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+uuid.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+proptest.workspace = true
+session-contract = { path="../../tests/session-contract" }
+tempfile = "3"
