@@ -18,6 +18,7 @@ pub struct Permissions {
 }
 
 pub struct Admission {
+    pub expires_at: u64,
     pub key: String,
     pub jti: String,
     pub permissions: Permissions,

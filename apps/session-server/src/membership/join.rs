@@ -14,22 +14,33 @@ use uuid::Uuid;
 pub(super) struct Join {
     token: String,
     proof: String,
-    cancel: Option<bool>,
+    #[serde(default, deserialize_with = "cancel_flag")]
+    cancel: bool,
+}
+
+fn cancel_flag<'de, D: serde::Deserializer<'de>>(input: D) -> Result<bool, D::Error> {
+    if bool::deserialize(input)? {
+        Ok(true)
+    } else {
+        Err(serde::de::Error::custom("cancel must be true when present"))
+    }
 }
 
 pub(super) struct Joined {
     pub(super) session: Session,
     pub(super) reply: Value,
     pub(super) snapshot: Value,
+    pub(super) revision: u64,
 }
 
 pub(super) async fn handle(
     app: &Membership,
     req: &Request<Join>,
     nonce: &str,
+    socket: u64,
 ) -> Result<Joined, Failure> {
     let body = &req.body;
-    if body.cancel == Some(false) || body.token.len() > 8192 || body.proof.len() > 8192 {
+    if body.token.len() > 8192 || body.proof.len() > 8192 {
         return Err(Failure("BAD_REQUEST"));
     }
     let (target, admission) = app.verifier.verify(
@@ -39,37 +50,44 @@ pub(super) async fn handle(
         req.request_id,
         &app.credentials,
     )?;
-    let (session, room) = app.admit(target, admission, body.cancel.is_some()).await?;
+    let (session, room) = app.admit(target, admission, body.cancel, socket).await?;
     Ok(Joined::new(session, &room, req))
 }
 
 impl Joined {
     fn new(session: Session, room: &Snapshot, req: &Request<Join>) -> Self {
         let id = session.id;
-        let member = &room.members[&id];
-        let members: Vec<_> = room
+        let reply = json!({
+            "type": "response", "op": req.op, "requestId": req.request_id, "status": "ok",
+            "body": {"memberId": id, "generation": 0, "revision": room.revision}
+        });
+        let snapshot = room.snapshot(id);
+        Self {
+            session,
+            reply,
+            snapshot,
+            revision: room.revision,
+        }
+    }
+}
+
+impl Snapshot {
+    pub(super) fn snapshot(&self, id: Uuid) -> Value {
+        let member = &self.members[&id];
+        let members: Vec<_> = self
             .members
             .iter()
             .filter(|(_, m)| m.reason.is_none())
             .map(|(id, _)| id)
             .collect();
-        let reply = json!({
-            "type": "response", "op": req.op, "requestId": req.request_id, "status": "ok",
-            "body": {"memberId": id, "generation": 0, "revision": room.revision}
-        });
-        let snapshot = json!({
+        json!({
             "type": "event", "op": "session.snapshot",
             "body": {
-                "revision": room.revision, "self": member.status(id), "permissions": member.permissions,
+                "revision": self.revision, "self": member.status(id), "permissions": member.permissions,
                 "members": members, "publications": [], "subscriptions": [],
                 "placement": "idle", "connections": [], "routes": []
             }
-        });
-        Self {
-            session,
-            reply,
-            snapshot,
-        }
+        })
     }
 }
 
@@ -79,14 +97,17 @@ impl Membership {
         target: RoomId,
         request: Admission,
         cancel: bool,
+        socket: u64,
     ) -> Result<(Session, Snapshot), Failure> {
         let binding = Binding {
             key: &request.key,
             jti: &request.jti,
         };
         let mut room = self.ledger.read(target, Some(&binding)).await?;
+        if now() / 1000 >= request.expires_at {
+            return Err(Failure("GRANT_EXPIRED"));
+        }
         let current = room.participation(&binding)?;
-        let socket = rand::random_range(1..=u64::MAX);
         let command = if cancel {
             Command::Cancel { socket }
         } else {
@@ -107,11 +128,15 @@ impl Membership {
             return Err(Failure("MEMBER_ENDED"));
         }
         let (next, outcome) = current.decide(command);
+        let applied_at = now();
+        check_application(applied_at, request.expires_at)?;
         let record = JoinRecord {
+            applied_at: Some(applied_at),
             member: next.member(),
             canceled: next == Participation::Canceled,
         };
         match outcome {
+            Outcome::StaleOwner => Err(Failure("STALE_GENERATION")),
             Outcome::Canceled => {
                 self.ledger
                     .commit(&room, None, Some((&binding, record)))
@@ -121,9 +146,7 @@ impl Membership {
             Outcome::AlreadyEnded(_) => Err(Failure("MEMBER_ENDED")),
             Outcome::Admitted(id) => {
                 if current == Participation::Pending {
-                    if room.members.values().filter(|m| m.reason.is_none()).count() >= 128 {
-                        return Err(Failure("CAPACITY_EXHAUSTED"));
-                    }
+                    check_capacity(room.members.values().filter(|m| m.reason.is_none()).count())?;
                     room.revision += 1;
                 }
                 room.members
@@ -138,9 +161,57 @@ impl Membership {
                 self.ledger
                     .commit(&room, Some(id), Some((&binding, record)))
                     .await?;
-                Ok((Session { target, id, socket }, room))
+                let session = Session { target, id, socket };
+                if let Some(until) = next.deadline() {
+                    session.clone().schedule_expiry(self, until);
+                }
+                Ok((session, room))
             }
             _ => Err(Failure("INTERNAL_UNAVAILABLE")),
         }
+    }
+}
+
+fn check_application(at: u64, expires_at: u64) -> Result<(), Failure> {
+    const CLOCK_SKEW_MS: u64 = 100;
+    if at.saturating_add(CLOCK_SKEW_MS) >= expires_at.saturating_mul(1000) {
+        return Err(Failure("GRANT_EXPIRED"));
+    }
+    Ok(())
+}
+
+fn check_capacity(active: usize) -> Result<(), Failure> {
+    if active >= 128 {
+        return Err(Failure("RESOURCE_LIMIT"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_application_accounts_for_clock_skew() {
+        assert!(check_application(60_899, 61).is_ok());
+        assert!(matches!(
+            check_application(60_900, 61),
+            Err(Failure("GRANT_EXPIRED"))
+        ));
+    }
+
+    #[test]
+    fn the_member_limit_is_not_a_transient_placement_failure() {
+        check_capacity(127).unwrap();
+        assert!(matches!(
+            check_capacity(128),
+            Err(Failure("RESOURCE_LIMIT"))
+        ));
+    }
+
+    #[test]
+    fn an_explicit_null_is_not_an_ordinary_join() {
+        let body = json!({"token":"a.b.c","proof":"d.e.f","cancel":null});
+        assert!(serde_json::from_value::<Join>(body).is_err());
     }
 }

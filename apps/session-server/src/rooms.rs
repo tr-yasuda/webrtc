@@ -2,6 +2,7 @@ use crate::{
     Failure,
     access::{Credentials, authenticate},
 };
+use crate::{failure::JsonBody, ownership::Owner};
 use axum::{
     Json, Router,
     extract::State,
@@ -9,12 +10,11 @@ use axum::{
     response::IntoResponse,
     routing::post,
 };
-use etcd_client::{Client, Compare, CompareOp, Txn, TxnOp};
-use serde::Deserialize;
+use etcd_client::{Compare, CompareOp, Txn, TxnOp};
 use serde_json::json;
 use uuid::Uuid;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RoomId {
     pub tenant: Uuid,
     pub room: Uuid,
@@ -29,9 +29,9 @@ impl RoomId {
 const UNAVAILABLE: Failure = Failure("INTERNAL_UNAVAILABLE");
 
 #[derive(Clone)]
-pub struct Rooms(Client);
+pub struct Rooms(Owner);
 impl Rooms {
-    pub fn new(db: Client) -> Self {
+    pub fn new(db: Owner) -> Self {
         Self(db)
     }
 
@@ -45,6 +45,7 @@ impl Rooms {
         let key = format!("{}revision", id.prefix());
         let result = self
             .0
+            .db
             .clone()
             .get(key, None)
             .await
@@ -60,7 +61,10 @@ impl Rooms {
         let room = Uuid::new_v4();
         let prefix = RoomId { tenant, room }.prefix();
         let tx = Txn::new()
-            .when([Compare::version(index.clone(), CompareOp::Equal, 0)])
+            .when([
+                self.0.guard(),
+                Compare::version(index.clone(), CompareOp::Equal, 0),
+            ])
             .and_then([
                 TxnOp::put(
                     index.clone(),
@@ -69,7 +73,7 @@ impl Rooms {
                 ),
                 TxnOp::put(format!("{prefix}revision"), "0", None),
             ]);
-        let mut db = self.0.clone();
+        let mut db = self.0.db.clone();
         if db.txn(tx).await.map_err(|_| UNAVAILABLE)?.succeeded() {
             return Ok(room);
         }
@@ -79,14 +83,14 @@ impl Rooms {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Empty {}
 async fn create(
     State((credentials, rooms)): State<(Credentials, Rooms)>,
     headers: HeaderMap,
-    Json(_): Json<Empty>,
+    body: JsonBody<serde_json::Value>,
 ) -> Result<impl IntoResponse, Failure> {
+    if body?.0 != json!({}) {
+        return Err(Failure("BAD_REQUEST"));
+    }
     let credential = authenticate(&credentials, &headers)?;
     credential.allow("create")?;
     let key = headers

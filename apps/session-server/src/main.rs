@@ -2,6 +2,7 @@ mod access;
 mod failure;
 mod grants;
 mod membership;
+mod ownership;
 mod rooms;
 
 use access::Credential;
@@ -70,18 +71,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = etcd_client::Client::connect([cfg.endpoint], Some(options)).await?;
 
     let credentials = Arc::new(cfg.credentials);
-    let rooms = rooms::Rooms::new(db.clone());
+    let owner = ownership::Owner::acquire(db).await?;
+    let rooms = rooms::Rooms::new(owner.clone());
+    let keep_alive = owner.maintain_lease();
+    tokio::pin!(keep_alive);
+    let lost_at = owner.previous_loss().await?;
+    let membership = tokio::select! {
+        result = &mut keep_alive => return result,
+        result = membership::routes(credentials.clone(), cfg.app_origin, verifier, owner.clone(), lost_at)
+            => result.map_err(|failure| failure.0)?,
+    };
+    owner.heartbeat().await?;
     let app = Router::new()
         .merge(rooms.routes(credentials.clone()))
         .merge(grants::routes(credentials.clone(), rooms, signer))
-        .merge(membership::routes(
-            credentials,
-            cfg.app_origin,
-            verifier,
-            db,
-        ));
-    axum_server::bind_rustls(addr, tls)
-        .serve(app.into_make_service())
-        .await?;
+        .merge(membership);
+    tokio::select! {
+        result = keep_alive => result?,
+        result = owner.record_heartbeats() => result?,
+        result = axum_server::bind_rustls(addr, tls).serve(app.into_make_service()) => result?,
+    }
     Ok(())
 }

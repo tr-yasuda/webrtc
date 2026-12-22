@@ -2,6 +2,7 @@ use super::{Claims, Confirmation, Permissions, PublicKey};
 use crate::{
     Failure,
     access::{Credential, Credentials, authenticate},
+    failure::{JsonBody, RouteParams},
     now,
     rooms::{RoomId, Rooms},
 };
@@ -49,16 +50,25 @@ pub fn routes(credentials: Credentials, rooms: Rooms, signer: Signer) -> Router 
 struct GrantRequest {
     purpose: String,
     subject: String,
+    #[serde(deserialize_with = "crate::failure::object")]
     permissions: Permissions,
+    #[serde(deserialize_with = "crate::failure::object")]
     public_key: PublicKey,
 }
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct GrantBody(#[serde(deserialize_with = "crate::failure::object")] GrantRequest);
 
 async fn grant(
     State(app): State<Grants>,
     headers: HeaderMap,
-    Path(room): Path<Uuid>,
-    Json(req): Json<GrantRequest>,
+    path: RouteParams<String>,
+    body: JsonBody<GrantBody>,
 ) -> Result<impl IntoResponse, Failure> {
+    let Path(room) = path?;
+    let room = crate::id(&room).ok_or(Failure("BAD_REQUEST"))?;
+    let Json(GrantBody(req)) = body?;
     let credential = authenticate(&app.credentials, &headers)?;
 
     app.rooms

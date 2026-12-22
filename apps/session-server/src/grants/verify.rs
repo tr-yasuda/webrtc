@@ -69,15 +69,10 @@ impl Verifier {
                 _ => invalid,
             })?
             .claims;
-        let time = now() / 1000;
-        if claims.purpose != "join"
-            || claims.iat > time + 1
-            || claims.nbf + 1 != claims.iat
-            || claims.exp != claims.iat + 60
-            || time >= claims.exp
-        {
+        if claims.purpose != "join" {
             return Err(invalid);
         }
+        check_lifetime(claims.iat, claims.nbf, claims.exp, now() / 1000)?;
         if !credentials.iter().any(|credential| {
             credential.id == claims.credential_id && credential.tenant == claims.tenant_id
         }) {
@@ -111,10 +106,44 @@ impl Verifier {
                 room: claims.room_id,
             },
             Admission {
+                expires_at: claims.exp,
                 key,
                 jti: claims.jti,
                 permissions: claims.permissions,
             },
         ))
+    }
+}
+
+fn check_lifetime(iat: u64, nbf: u64, exp: u64, time: u64) -> Result<(), Failure> {
+    if iat > time.saturating_add(1)
+        || nbf.checked_add(1) != Some(iat)
+        || iat.checked_add(60) != Some(exp)
+    {
+        return Err(Failure("GRANT_INVALID"));
+    }
+    if time >= exp {
+        return Err(Failure("GRANT_EXPIRED"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expiry_is_exclusive_and_tells_the_client_to_refresh() {
+        check_lifetime(100, 99, 160, 159).unwrap();
+        for time in [160, 161] {
+            assert!(matches!(
+                check_lifetime(100, 99, 160, time),
+                Err(Failure("GRANT_EXPIRED"))
+            ));
+        }
+        assert!(matches!(
+            check_lifetime(100, 99, 161, 159),
+            Err(Failure("GRANT_INVALID"))
+        ));
     }
 }
