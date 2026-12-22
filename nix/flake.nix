@@ -25,6 +25,10 @@
               rustfmt
               clippy
               moon
+              lean4
+              unzip
+              git
+              curl
             ];
           };
         }

@@ -1,0 +1,1054 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SFU signaling v1 and REST payloads",
+  "oneOf": [{"$ref": "#/$defs/ClientMessage"}, {"$ref": "#/$defs/ServerMessage"}],
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "minLength": 36,
+      "maxLength": 36
+    },
+    "AttemptId": {"$ref": "#/$defs/Id"},
+    "ConnectionId": {"$ref": "#/$defs/Id"},
+    "MemberId": {"$ref": "#/$defs/Id"},
+    "NegotiationId": {"$ref": "#/$defs/Id"},
+    "PublicationId": {"$ref": "#/$defs/Id"},
+    "RequestId": {"$ref": "#/$defs/Id"},
+    "RoomId": {"$ref": "#/$defs/Id"},
+    "RouteId": {"$ref": "#/$defs/Id"},
+    "SubscriptionId": {"$ref": "#/$defs/Id"},
+    "TenantId": {"$ref": "#/$defs/Id"},
+    "Counter": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "GrantToken": {"type": "string", "maxLength": 8192, "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"},
+    "PublicKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kty", "crv", "x", "y"],
+      "properties": {
+        "kty": {"const": "EC"},
+        "crv": {"const": "P-256"},
+        "x": {"type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]{43}$"},
+        "y": {"type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]{43}$"}
+      }
+    },
+    "Permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publish", "subscribe"],
+      "properties": {"publish": {"type": "boolean"}, "subscribe": {"type": "boolean"}}
+    },
+    "EndReason": {"enum": ["left", "revoked", "recoveryExpired"]},
+    "ErrorCode": {
+      "enum": [
+        "AUTH_UNAVAILABLE",
+        "BAD_REQUEST",
+        "CAPACITY_EXHAUSTED",
+        "CANDIDATE_CONFLICT",
+        "CONNECTION_EXPIRED",
+        "FORBIDDEN",
+        "GRANT_EXPIRED",
+        "GRANT_INVALID",
+        "GRANT_REVOKED",
+        "IDEMPOTENCY_CONFLICT",
+        "INTERNAL_UNAVAILABLE",
+        "INVALID_ICE_CANDIDATE",
+        "INVALID_NEGOTIATION",
+        "MEMBER_ENDED",
+        "NOT_FOUND",
+        "PROOF_INVALID",
+        "RESOURCE_LIMIT",
+        "SELF_SUBSCRIBE",
+        "STALE_GENERATION",
+        "STALE_ROUTE",
+        "UNAUTHENTICATED",
+        "UNSUPPORTED_MEDIA"
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "retryAfterMs": {"type": "integer", "minimum": 0, "maximum": 30000}
+      }
+    },
+    "CreateRoomRequest": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+    "Room": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenantId", "roomId"],
+      "properties": {"tenantId": {"$ref": "#/$defs/TenantId"}, "roomId": {"$ref": "#/$defs/RoomId"}}
+    },
+    "CreateGrantRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["purpose", "subject", "permissions", "publicKey"],
+          "properties": {
+            "purpose": {"const": "join"},
+            "subject": {"type": "string", "minLength": 1, "maxLength": 128},
+            "permissions": {"$ref": "#/$defs/Permissions"},
+            "publicKey": {"$ref": "#/$defs/PublicKey"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["purpose", "subject", "memberId", "generation", "publicKey"],
+          "properties": {
+            "purpose": {"const": "resume"},
+            "subject": {"type": "string", "minLength": 1, "maxLength": 128},
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "publicKey": {"$ref": "#/$defs/PublicKey"},
+            "attemptId": {"$ref": "#/$defs/AttemptId"}
+          }
+        }
+      ]
+    },
+    "Grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "expiresAt", "signalUrl"],
+      "properties": {
+        "token": {"$ref": "#/$defs/GrantToken"},
+        "expiresAt": {"$ref": "#/$defs/Counter"},
+        "signalUrl": {"type": "string", "pattern": "^wss://", "maxLength": 2048}
+      }
+    },
+    "EndedMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["memberId", "status", "generation", "reason"],
+      "properties": {
+        "memberId": {"$ref": "#/$defs/MemberId"},
+        "status": {"const": "ended"},
+        "generation": {"$ref": "#/$defs/Counter"},
+        "reason": {"$ref": "#/$defs/EndReason"}
+      }
+    },
+    "MemberStatus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "resumeUntil"],
+          "properties": {
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "status": {"const": "active"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "resumeUntil": {"oneOf": [{"$ref": "#/$defs/Counter"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "resumeUntil"],
+          "properties": {
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "status": {"const": "reauthorizing"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "resumeUntil": {"oneOf": [{"$ref": "#/$defs/Counter"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "reason"],
+          "properties": {
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "status": {"const": "ending"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "reason": {"$ref": "#/$defs/EndReason"}
+          }
+        },
+        {"$ref": "#/$defs/EndedMember"}
+      ]
+    },
+    "TerminationPending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "retryAfterMs"],
+      "properties": {"status": {"const": "pending"}, "retryAfterMs": {"type": "integer", "minimum": 0, "maximum": 30000}}
+    },
+    "HttpError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"$ref": "#/$defs/Error"}}
+    },
+    "IceServer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urls"],
+          "properties": {
+            "urls": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^stuns?:", "maxLength": 2048},
+              "minItems": 1,
+              "maxItems": 8
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urls", "username", "credential"],
+          "properties": {
+            "urls": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^turns?:", "maxLength": 2048},
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "username": {"type": "string", "minLength": 1, "maxLength": 512},
+            "credential": {"type": "string", "minLength": 1, "maxLength": 512}
+          }
+        }
+      ]
+    },
+    "Connection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "generation", "attemptId", "phase", "purpose"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "attemptId": {"$ref": "#/$defs/AttemptId"},
+            "phase": {"const": "active"},
+            "purpose": {"enum": ["initial", "recovery", "migration"]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "generation", "attemptId", "phase", "purpose", "expiresAt", "iceServers"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "attemptId": {"$ref": "#/$defs/AttemptId"},
+            "phase": {"const": "preparing"},
+            "purpose": {"enum": ["initial", "recovery", "migration"]},
+            "expiresAt": {"$ref": "#/$defs/Counter"},
+            "iceServers": {"type": "array", "items": {"$ref": "#/$defs/IceServer"}, "minItems": 0, "maxItems": 8}
+          }
+        }
+      ]
+    },
+    "Publication": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "memberId", "muted", "mediaStatus", "kind", "source"],
+          "properties": {
+            "publicationId": {"$ref": "#/$defs/PublicationId"},
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "muted": {"type": "boolean"},
+            "mediaStatus": {"enum": ["waiting", "flowing"]},
+            "kind": {"const": "audio"},
+            "source": {"const": "microphone"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "memberId", "muted", "mediaStatus", "kind", "source"],
+          "properties": {
+            "publicationId": {"$ref": "#/$defs/PublicationId"},
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "muted": {"type": "boolean"},
+            "mediaStatus": {"enum": ["waiting", "flowing"]},
+            "kind": {"const": "video"},
+            "source": {"enum": ["camera", "screen"]}
+          }
+        }
+      ]
+    },
+    "Subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subscriptionId", "publicationId"],
+      "properties": {
+        "subscriptionId": {"$ref": "#/$defs/SubscriptionId"},
+        "publicationId": {"$ref": "#/$defs/PublicationId"}
+      }
+    },
+    "Route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routeId", "subscriptionId", "publisherConnectionId", "subscriberConnectionId", "phase", "mediaStatus"],
+      "properties": {
+        "routeId": {"$ref": "#/$defs/RouteId"},
+        "subscriptionId": {"$ref": "#/$defs/SubscriptionId"},
+        "publisherConnectionId": {"$ref": "#/$defs/ConnectionId"},
+        "subscriberConnectionId": {"$ref": "#/$defs/ConnectionId"},
+        "phase": {"enum": ["active", "preparing"]},
+        "mediaStatus": {"enum": ["waiting", "flowing", "paused"]}
+      }
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "self",
+        "permissions",
+        "members",
+        "publications",
+        "subscriptions",
+        "placement",
+        "connections",
+        "routes"
+      ],
+      "properties": {
+        "revision": {"$ref": "#/$defs/Counter"},
+        "self": {"$ref": "#/$defs/MemberStatus"},
+        "permissions": {"$ref": "#/$defs/Permissions"},
+        "members": {"type": "array", "items": {"$ref": "#/$defs/MemberId"}, "minItems": 0, "maxItems": 128},
+        "publications": {"type": "array", "items": {"$ref": "#/$defs/Publication"}, "minItems": 0, "maxItems": 512},
+        "subscriptions": {"type": "array", "items": {"$ref": "#/$defs/Subscription"}, "minItems": 0, "maxItems": 64},
+        "placement": {"enum": ["idle", "waiting", "preparing", "active"]},
+        "connections": {"type": "array", "items": {"$ref": "#/$defs/Connection"}, "minItems": 0, "maxItems": 2},
+        "routes": {"type": "array", "items": {"$ref": "#/$defs/Route"}, "minItems": 0, "maxItems": 192}
+      }
+    },
+    "IceCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connectionId", "negotiationId", "ordinal", "candidate"],
+      "properties": {
+        "connectionId": {"$ref": "#/$defs/ConnectionId"},
+        "negotiationId": {"$ref": "#/$defs/NegotiationId"},
+        "ordinal": {"$ref": "#/$defs/Counter"},
+        "candidate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["candidate", "sdpMid", "usernameFragment"],
+          "properties": {
+            "candidate": {"type": "string", "minLength": 0, "maxLength": 2048},
+            "sdpMid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "usernameFragment": {"type": "string", "minLength": 1, "maxLength": 256}
+          }
+        }
+      }
+    },
+    "OfferBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mid", "publicationId"],
+          "properties": {
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "publicationId": {"$ref": "#/$defs/PublicationId"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mid", "subscriptionId", "routeId"],
+          "properties": {
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "subscriptionId": {"$ref": "#/$defs/SubscriptionId"},
+            "routeId": {"$ref": "#/$defs/RouteId"}
+          }
+        }
+      ]
+    },
+    "Challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nonce", "audience"],
+      "properties": {
+        "nonce": {"type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]{43}$"},
+        "audience": {"type": "string", "minLength": 1, "maxLength": 2048}
+      }
+    },
+    "AuthSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["memberId", "generation", "revision"],
+      "properties": {
+        "memberId": {"$ref": "#/$defs/MemberId"},
+        "generation": {"$ref": "#/$defs/Counter"},
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "SessionJoinRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.join"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["token", "proof"],
+          "properties": {
+            "token": {"$ref": "#/$defs/GrantToken"},
+            "proof": {"$ref": "#/$defs/GrantToken"},
+            "cancel": {"const": true}
+          }
+        }
+      }
+    },
+    "SessionResumeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.resume"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["token", "proof", "memberId", "generation"],
+          "properties": {
+            "token": {"$ref": "#/$defs/GrantToken"},
+            "proof": {"$ref": "#/$defs/GrantToken"},
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "attemptId": {"$ref": "#/$defs/AttemptId"}
+          }
+        }
+      }
+    },
+    "SessionSyncRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.sync"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionReadyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.ready"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionLeaveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.leave"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "PublicationPublishRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.publish"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "source", "muted"],
+              "properties": {"kind": {"const": "audio"}, "source": {"const": "microphone"}, "muted": {"type": "boolean"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "source", "muted"],
+              "properties": {
+                "kind": {"const": "video"},
+                "source": {"enum": ["camera", "screen"]},
+                "muted": {"type": "boolean"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PublicationSetMutedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.setMuted"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "muted"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}, "muted": {"type": "boolean"}}
+        }
+      }
+    },
+    "PublicationUnpublishRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "publication.unpublish"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}}
+        }
+      }
+    },
+    "SubscriptionSubscribeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.subscribe"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}}
+        }
+      }
+    },
+    "SubscriptionUnsubscribeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.unsubscribe"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "#/$defs/SubscriptionId"}}
+        }
+      }
+    },
+    "ConnectionRecoverRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.recover"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attemptId", "baseGeneration"],
+          "properties": {"attemptId": {"$ref": "#/$defs/AttemptId"}, "baseGeneration": {"$ref": "#/$defs/Counter"}}
+        }
+      }
+    },
+    "ConnectionFailedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.failed"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "reason"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "reason": {"enum": ["iceFailed", "dtlsFailed", "negotiationFailed", "localSetupFailed"]}
+          }
+        }
+      }
+    },
+    "NegotiationOfferRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "negotiation.offer"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId", "sdp", "bindings"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "#/$defs/NegotiationId"},
+            "sdp": {"type": "string", "minLength": 1, "maxLength": 1048576},
+            "bindings": {"type": "array", "items": {"$ref": "#/$defs/OfferBinding"}, "minItems": 0, "maxItems": 256}
+          }
+        }
+      }
+    },
+    "IceCandidateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "ice.candidate"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {"$ref": "#/$defs/IceCandidate"}
+      }
+    },
+    "ConnectionReadyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.ready"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "#/$defs/NegotiationId"}
+          }
+        }
+      }
+    },
+    "SubscriptionReceivedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.received"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId", "routeId", "connectionId", "negotiationId", "mid"],
+          "properties": {
+            "subscriptionId": {"$ref": "#/$defs/SubscriptionId"},
+            "routeId": {"$ref": "#/$defs/RouteId"},
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "#/$defs/NegotiationId"},
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64}
+          }
+        }
+      }
+    },
+    "SessionJoinResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.join"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "#/$defs/AuthSession"}
+      }
+    },
+    "SessionResumeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.resume"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "#/$defs/AuthSession"}
+      }
+    },
+    "SessionSyncResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.sync"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "#/$defs/Snapshot"}
+      }
+    },
+    "SessionReadyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.ready"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "SessionLeaveResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.leave"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "#/$defs/EndedMember"},
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "PublicationPublishResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.publish"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "PublicationSetMutedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.setMuted"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId", "muted"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}, "muted": {"type": "boolean"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "PublicationUnpublishResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "publication.unpublish"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "#/$defs/PublicationId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "SubscriptionSubscribeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.subscribe"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "#/$defs/SubscriptionId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "SubscriptionUnsubscribeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.unsubscribe"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "#/$defs/SubscriptionId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "ConnectionRecoverResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.recover"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attemptId", "connectionId"],
+          "properties": {"attemptId": {"$ref": "#/$defs/AttemptId"}, "connectionId": {"$ref": "#/$defs/ConnectionId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "ConnectionFailedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.failed"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId"],
+          "properties": {"connectionId": {"$ref": "#/$defs/ConnectionId"}}
+        },
+        "revision": {"$ref": "#/$defs/Counter"}
+      }
+    },
+    "NegotiationOfferResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "negotiation.offer"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId", "sdp"],
+          "properties": {
+            "connectionId": {"$ref": "#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "#/$defs/NegotiationId"},
+            "sdp": {"type": "string", "minLength": 1, "maxLength": 1048576}
+          }
+        }
+      }
+    },
+    "IceCandidateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "ice.candidate"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "ConnectionReadyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.ready"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SubscriptionReceivedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.received"},
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionChallengeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {
+        "type": {"const": "event"},
+        "op": {"const": "session.challenge"},
+        "body": {"$ref": "#/$defs/Challenge"}
+      }
+    },
+    "SessionSnapshotEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {"type": {"const": "event"}, "op": {"const": "session.snapshot"}, "body": {"$ref": "#/$defs/Snapshot"}}
+    },
+    "SessionReauthRequiredEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {
+        "type": {"const": "event"},
+        "op": {"const": "session.reauthRequired"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "generation", "reason"],
+          "properties": {
+            "memberId": {"$ref": "#/$defs/MemberId"},
+            "generation": {"$ref": "#/$defs/Counter"},
+            "reason": {"const": "SIGNING_KEY_REVOKED"}
+          }
+        }
+      }
+    },
+    "IceCandidateEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "body"],
+      "properties": {"type": {"const": "event"}, "op": {"const": "ice.candidate"}, "body": {"$ref": "#/$defs/IceCandidate"}}
+    },
+    "PendingResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "retryAfterMs"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {
+          "enum": [
+            "session.join",
+            "session.ready",
+            "session.leave",
+            "publication.publish",
+            "publication.setMuted",
+            "publication.unpublish",
+            "subscription.subscribe",
+            "subscription.unsubscribe",
+            "connection.recover",
+            "connection.failed",
+            "negotiation.offer",
+            "connection.ready",
+            "subscription.received"
+          ]
+        },
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "pending"},
+        "retryAfterMs": {"type": "integer", "minimum": 0, "maximum": 30000}
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "error"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {
+          "enum": [
+            "session.join",
+            "session.resume",
+            "session.sync",
+            "session.ready",
+            "session.leave",
+            "publication.publish",
+            "publication.setMuted",
+            "publication.unpublish",
+            "subscription.subscribe",
+            "subscription.unsubscribe",
+            "connection.recover",
+            "connection.failed",
+            "negotiation.offer",
+            "ice.candidate",
+            "connection.ready",
+            "subscription.received"
+          ]
+        },
+        "requestId": {"$ref": "#/$defs/RequestId"},
+        "status": {"const": "error"},
+        "error": {"$ref": "#/$defs/Error"}
+      }
+    },
+    "ClientMessage": {
+      "oneOf": [
+        {"$ref": "#/$defs/SessionJoinRequest"},
+        {"$ref": "#/$defs/SessionResumeRequest"},
+        {"$ref": "#/$defs/SessionSyncRequest"},
+        {"$ref": "#/$defs/SessionReadyRequest"},
+        {"$ref": "#/$defs/SessionLeaveRequest"},
+        {"$ref": "#/$defs/PublicationPublishRequest"},
+        {"$ref": "#/$defs/PublicationSetMutedRequest"},
+        {"$ref": "#/$defs/PublicationUnpublishRequest"},
+        {"$ref": "#/$defs/SubscriptionSubscribeRequest"},
+        {"$ref": "#/$defs/SubscriptionUnsubscribeRequest"},
+        {"$ref": "#/$defs/ConnectionRecoverRequest"},
+        {"$ref": "#/$defs/ConnectionFailedRequest"},
+        {"$ref": "#/$defs/NegotiationOfferRequest"},
+        {"$ref": "#/$defs/IceCandidateRequest"},
+        {"$ref": "#/$defs/ConnectionReadyRequest"},
+        {"$ref": "#/$defs/SubscriptionReceivedRequest"}
+      ]
+    },
+    "ServerMessage": {
+      "oneOf": [
+        {"$ref": "#/$defs/SessionJoinResult"},
+        {"$ref": "#/$defs/SessionResumeResult"},
+        {"$ref": "#/$defs/SessionSyncResult"},
+        {"$ref": "#/$defs/SessionReadyResult"},
+        {"$ref": "#/$defs/SessionLeaveResult"},
+        {"$ref": "#/$defs/PublicationPublishResult"},
+        {"$ref": "#/$defs/PublicationSetMutedResult"},
+        {"$ref": "#/$defs/PublicationUnpublishResult"},
+        {"$ref": "#/$defs/SubscriptionSubscribeResult"},
+        {"$ref": "#/$defs/SubscriptionUnsubscribeResult"},
+        {"$ref": "#/$defs/ConnectionRecoverResult"},
+        {"$ref": "#/$defs/ConnectionFailedResult"},
+        {"$ref": "#/$defs/NegotiationOfferResult"},
+        {"$ref": "#/$defs/IceCandidateResult"},
+        {"$ref": "#/$defs/ConnectionReadyResult"},
+        {"$ref": "#/$defs/SubscriptionReceivedResult"},
+        {"$ref": "#/$defs/PendingResponse"},
+        {"$ref": "#/$defs/ErrorResponse"},
+        {"$ref": "#/$defs/SessionChallengeEvent"},
+        {"$ref": "#/$defs/SessionSnapshotEvent"},
+        {"$ref": "#/$defs/SessionReauthRequiredEvent"},
+        {"$ref": "#/$defs/IceCandidateEvent"}
+      ]
+    }
+  }
+}

@@ -1,9 +1,11 @@
 # tr-yasuda/webrtc
 
+[SFU の形式仕様](spec/README.md)では、公開・購読とサーバーの交換を Lean 4 と Quint で検証します。
+
 ## 開発環境
 
 x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flakes` を有効にした Nix を使います。
-リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy、moon が使えます。
+リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy、moon、Lean 4 が使えます。
 
 ```sh
 nix develop path:./nix

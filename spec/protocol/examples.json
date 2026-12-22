@@ -1,0 +1,726 @@
+[
+  {
+    "name": "create-room-body",
+    "schema": "CreateRoomRequest",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "name": "room-created",
+    "schema": "Room",
+    "valid": true,
+    "value": {
+      "tenantId": "00000000-0000-4000-8000-000000000001",
+      "roomId": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  {
+    "name": "join-grant-request",
+    "schema": "CreateGrantRequest",
+    "valid": true,
+    "value": {
+      "purpose": "join",
+      "subject": "test-subject",
+      "permissions": {
+        "publish": true,
+        "subscribe": true
+      },
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      }
+    }
+  },
+  {
+    "name": "resume-result-lookup-grant-request",
+    "schema": "CreateGrantRequest",
+    "valid": true,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "generation": 1,
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      },
+      "subject": "test-subject"
+    }
+  },
+  {
+    "name": "grant-created-shape",
+    "schema": "Grant",
+    "valid": true,
+    "value": {
+      "token": "toy.header.signature",
+      "expiresAt": 1800000060,
+      "signalUrl": "wss://example.invalid/v1/signal"
+    }
+  },
+  {
+    "name": "challenge",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.challenge",
+      "body": {
+        "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "audience": "sfu-example"
+      }
+    }
+  },
+  {
+    "name": "join",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "op": "session.join",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature"
+      }
+    }
+  },
+  {
+    "name": "cancel-uncertain-join",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "op": "session.join",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "cancel": true
+      }
+    }
+  },
+  {
+    "name": "join-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.join",
+      "requestId": "00000000-0000-4000-8000-000000000030",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 0,
+        "revision": 1
+      }
+    }
+  },
+  {
+    "name": "first-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 1,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 0,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "publications": [],
+        "subscriptions": [],
+        "placement": "idle",
+        "connections": [],
+        "routes": []
+      }
+    }
+  },
+  {
+    "name": "subscribe",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000031",
+      "op": "subscription.subscribe",
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "name": "subscribe-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "subscription.subscribe",
+      "requestId": "00000000-0000-4000-8000-000000000031",
+      "status": "ok",
+      "body": {
+        "subscriptionId": "00000000-0000-4000-8000-000000000006"
+      },
+      "revision": 12
+    }
+  },
+  {
+    "name": "screen-share",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "op": "publication.publish",
+      "body": {
+        "source": "screen",
+        "kind": "video",
+        "muted": false
+      }
+    }
+  },
+  {
+    "name": "screen-share-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "publication.publish",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "status": "ok",
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000050"
+      },
+      "revision": 13
+    }
+  },
+  {
+    "name": "resume",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000033",
+      "op": "session.resume",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 1
+      }
+    }
+  },
+  {
+    "name": "recover",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000034",
+      "op": "connection.recover",
+      "body": {
+        "attemptId": "00000000-0000-4000-8000-000000000010",
+        "baseGeneration": 1
+      }
+    }
+  },
+  {
+    "name": "recover-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "connection.recover",
+      "requestId": "00000000-0000-4000-8000-000000000034",
+      "status": "ok",
+      "body": {
+        "attemptId": "00000000-0000-4000-8000-000000000010",
+        "connectionId": "00000000-0000-4000-8000-000000000008"
+      },
+      "revision": 14
+    }
+  },
+  {
+    "name": "recovery-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 14,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 1,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "publications": [
+          {
+            "publicationId": "00000000-0000-4000-8000-000000000005",
+            "memberId": "00000000-0000-4000-8000-000000000004",
+            "kind": "video",
+            "source": "camera",
+            "muted": false,
+            "mediaStatus": "flowing"
+          }
+        ],
+        "subscriptions": [
+          {
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publicationId": "00000000-0000-4000-8000-000000000005"
+          }
+        ],
+        "placement": "active",
+        "connections": [
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000007",
+            "generation": 1,
+            "attemptId": "00000000-0000-4000-8000-000000000011",
+            "phase": "active",
+            "purpose": "initial"
+          },
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000008",
+            "generation": 2,
+            "attemptId": "00000000-0000-4000-8000-000000000010",
+            "phase": "preparing",
+            "purpose": "recovery",
+            "expiresAt": 1800000030,
+            "iceServers": []
+          }
+        ],
+        "routes": [
+          {
+            "routeId": "00000000-0000-4000-8000-000000000013",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000007",
+            "phase": "active",
+            "mediaStatus": "flowing"
+          },
+          {
+            "routeId": "00000000-0000-4000-8000-000000000014",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000008",
+            "phase": "preparing",
+            "mediaStatus": "waiting"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "offer-envelope-only",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "op": "negotiation.offer",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n",
+        "bindings": [
+          {
+            "mid": "0",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "routeId": "00000000-0000-4000-8000-000000000014"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "answer-envelope-only",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "negotiation.offer",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "status": "ok",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n"
+      }
+    }
+  },
+  {
+    "name": "candidate-end",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "ice.candidate",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "ordinal": 0,
+        "candidate": {
+          "candidate": "",
+          "sdpMid": "0",
+          "usernameFragment": "test"
+        }
+      }
+    }
+  },
+  {
+    "name": "received",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000036",
+      "op": "subscription.received",
+      "body": {
+        "subscriptionId": "00000000-0000-4000-8000-000000000006",
+        "routeId": "00000000-0000-4000-8000-000000000014",
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "mid": "0"
+      }
+    }
+  },
+  {
+    "name": "leave",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "op": "session.leave",
+      "body": {}
+    }
+  },
+  {
+    "name": "leave-pending",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "pending",
+      "retryAfterMs": 500
+    }
+  },
+  {
+    "name": "leave-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 17,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "ended",
+          "generation": 2,
+          "reason": "left"
+        },
+        "permissions": {
+          "publish": false,
+          "subscribe": false
+        },
+        "members": [],
+        "publications": [],
+        "subscriptions": [],
+        "placement": "idle",
+        "connections": [],
+        "routes": []
+      }
+    }
+  },
+  {
+    "name": "leave-confirmed",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "status": "ended",
+        "generation": 2,
+        "reason": "left"
+      },
+      "revision": 17
+    }
+  },
+  {
+    "name": "leave-lookup",
+    "schema": "MemberStatus",
+    "valid": true,
+    "value": {
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "status": "ended",
+      "generation": 2,
+      "reason": "left"
+    }
+  },
+  {
+    "name": "stale-route",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "subscription.received",
+      "requestId": "00000000-0000-4000-8000-000000000036",
+      "status": "error",
+      "error": {
+        "code": "STALE_ROUTE"
+      }
+    }
+  },
+  {
+    "name": "client-cannot-send-server-envelope",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "event",
+      "op": "session.challenge",
+      "body": {
+        "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "audience": "sfu-example"
+      }
+    }
+  },
+  {
+    "name": "unsupported-op",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "op": "room.leave",
+      "body": {}
+    }
+  },
+  {
+    "name": "nullable-candidate",
+    "schema": "ServerMessage",
+    "valid": false,
+    "value": {
+      "type": "event",
+      "op": "ice.candidate",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "ordinal": 0,
+        "candidate": null
+      }
+    }
+  },
+  {
+    "name": "invalid-publication-source",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "op": "publication.publish",
+      "body": {
+        "source": "screen",
+        "kind": "audio",
+        "muted": false
+      }
+    }
+  },
+  {
+    "name": "precision-loss-revision",
+    "schema": "ServerMessage",
+    "valid": false,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 9007199254740992,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 1,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "publications": [
+          {
+            "publicationId": "00000000-0000-4000-8000-000000000005",
+            "memberId": "00000000-0000-4000-8000-000000000004",
+            "kind": "video",
+            "source": "camera",
+            "muted": false,
+            "mediaStatus": "flowing"
+          }
+        ],
+        "subscriptions": [
+          {
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publicationId": "00000000-0000-4000-8000-000000000005"
+          }
+        ],
+        "placement": "active",
+        "connections": [
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000007",
+            "generation": 1,
+            "attemptId": "00000000-0000-4000-8000-000000000011",
+            "phase": "active",
+            "purpose": "initial"
+          },
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000008",
+            "generation": 2,
+            "attemptId": "00000000-0000-4000-8000-000000000010",
+            "phase": "preparing",
+            "purpose": "recovery",
+            "expiresAt": 1800000030,
+            "iceServers": []
+          }
+        ],
+        "routes": [
+          {
+            "routeId": "00000000-0000-4000-8000-000000000013",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000007",
+            "phase": "active",
+            "mediaStatus": "flowing"
+          },
+          {
+            "routeId": "00000000-0000-4000-8000-000000000014",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000008",
+            "phase": "preparing",
+            "mediaStatus": "waiting"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "leave-cannot-succeed-while-ending",
+    "schema": "ServerMessage",
+    "valid": false,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "status": "ending",
+        "generation": 2,
+        "reason": "left"
+      },
+      "revision": 17
+    }
+  },
+  {
+    "name": "credential-in-unknown-field",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000033",
+      "op": "session.resume",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 1,
+        "apiKey": "example-placeholder"
+      }
+    }
+  },
+  {
+    "name": "route-binding-missing-id",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "op": "negotiation.offer",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n",
+        "bindings": [
+          {
+            "mid": "0",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "resume-lookup-generation-required",
+    "schema": "CreateGrantRequest",
+    "valid": false,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      },
+      "subject": "test-subject"
+    }
+  },
+  {
+    "name": "resume-without-authenticated-subject",
+    "schema": "CreateGrantRequest",
+    "valid": false,
+    "value": {
+      "purpose": "resume",
+      "memberId": "00000000-0000-4000-8000-000000000003",
+      "generation": 1,
+      "attemptId": "00000000-0000-4000-8000-000000000010",
+      "publicKey": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "y": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA"
+      }
+    }
+  }
+]
