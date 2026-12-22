@@ -17,7 +17,7 @@ export type Options = {
   getGrant(request: GrantRequest): Promise<Grant>;
 };
 export type RoomState = Readonly<{
-  status: "joined" | "leaving" | "ended";
+  status: "joined" | "recovering" | "reauthRequired" | "leaving" | "ended";
   endReason?: "left" | "recoveryExpired" | "revoked";
   members: readonly string[];
   publications: readonly never[];
@@ -43,7 +43,7 @@ export function createClient(options: Options): Client {
       const existing = rooms.get(roomId);
       if (existing) {
         const room = await existing;
-        if (room.getState().status === "joined") return room;
+        if (room.getState().status !== "leaving" && room.getState().status !== "ended") return room;
         await room.leave();
         return this.join(roomId, { signal });
       }

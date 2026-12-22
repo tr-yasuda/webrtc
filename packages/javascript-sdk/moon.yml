@@ -4,7 +4,7 @@ layer: library
 tasks:
   build:
     command: pnpm run build
-    inputs: ['src/**/*', 'package.json', 'tsconfig.json', '/tsconfig.json', '/pnpm-lock.yaml']
+    inputs: ['src/**/*', 'scripts/**/*', '/spec/protocol/**/*.json', 'package.json', 'tsconfig.json', '/tsconfig.json', '/pnpm-lock.yaml']
     outputs: ['dist']
     options:
       cache: true

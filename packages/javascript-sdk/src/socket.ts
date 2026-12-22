@@ -1,3 +1,4 @@
+import validate from "./server-message.js";
 export class SfuError extends Error {
   readonly code: string;
 
@@ -7,11 +8,37 @@ export class SfuError extends Error {
   }
 }
 
+function parseMessage(wire: string) {
+  const message = JSON.parse(wire);
+  if (!validate(message)) throw new SfuError("BAD_REQUEST");
+  return message;
+}
+
 export class Channel {
   private readonly socket: WebSocket;
-  private readonly queue: string[] = [];
+  private readonly queue: ReturnType<typeof parseMessage>[] = [];
+  private invalid = false;
+  private disconnected?: () => void;
+
+  set onDisconnect(callback: () => void) {
+    this.disconnected = callback;
+    if (this.stopped) queueMicrotask(callback);
+  }
   private wake?: () => void;
   private stopped = false;
+  private listener?: (revision: number, members: string[]) => void;
+
+  set onSnapshot(listener: (revision: number, members: string[]) => void) {
+    this.listener = listener;
+    while (this.queue.length && this.deliverSnapshot(this.queue[0])) this.queue.shift();
+  }
+
+  private deliverSnapshot(message: ReturnType<typeof parseMessage>) {
+    if (!this.listener || message.type !== "event" || message.op !== "session.snapshot")
+      return false;
+    this.listener(message.body.revision, message.body.members);
+    return true;
+  }
 
   constructor(url: string) {
     this.socket = new WebSocket(url, "sfu.v1");
@@ -25,19 +52,32 @@ export class Channel {
         this.close();
         return;
       }
-      this.queue.push(e.data);
+      let message;
+      try {
+        message = parseMessage(e.data);
+      } catch {
+        this.invalid = true;
+        this.close();
+        return;
+      }
+      if (this.deliverSnapshot(message)) return;
+      this.queue.push(message);
       this.wake?.();
     };
     this.socket.onclose = this.socket.onerror = () => {
+      if (this.stopped) return;
       this.stopped = true;
       this.wake?.();
+      this.disconnected?.();
     };
   }
 
   close() {
+    if (this.stopped) return;
     this.stopped = true;
     this.socket.close();
     this.wake?.();
+    this.disconnected?.();
   }
 
   async receive(op: string, requestId?: string, wait = 10000) {
@@ -51,9 +91,9 @@ export class Channel {
       });
       this.wake = undefined;
     }
-    const wire = this.queue.shift();
-    if (wire === undefined) throw new SfuError("DISCONNECTED");
-    const msg = JSON.parse(wire);
+    if (this.invalid) throw new SfuError("BAD_REQUEST");
+    const msg = this.queue.shift();
+    if (msg === undefined) throw new SfuError("DISCONNECTED");
     if (
       this.socket.protocol !== "sfu.v1" ||
       msg.op !== op ||

@@ -6,7 +6,12 @@ const JOIN_TIMEOUT_MS = 120_000;
 const ATTEMPT_TIMEOUT_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 10_000;
 
-export type Session = { channel: Channel; memberId: string; members: string[] };
+export type Session = {
+  channel: Pick<Channel, "send" | "receive" | "close" | "onSnapshot" | "onDisconnect">;
+  memberId: string;
+  members: string[];
+  revision: number;
+};
 
 export function isRetryable(error: unknown) {
   return (
@@ -32,12 +37,13 @@ async function receiveSession(channel: Channel, requestId: string): Promise<Sess
     typeof memberId !== "string" ||
     state.self.memberId !== memberId ||
     state.self.status !== "active" ||
+    !Number.isSafeInteger(state.revision) ||
     state.revision !== response.body.revision ||
     !Array.isArray(state.members) ||
     !state.members.includes(memberId)
   )
     throw new SfuError("BAD_REQUEST");
-  return { channel, memberId, members: state.members };
+  return { channel, memberId, members: state.members, revision: state.revision };
 }
 
 export class JoinAttempt {
@@ -51,32 +57,35 @@ export class JoinAttempt {
     this.roomId = roomId;
   }
 
-  private requestGrant(publicKey: JsonWebKey, signal: AbortSignal) {
-    return Promise.race([
-      this.options.getGrant({
-        purpose: "join",
-        roomId: this.roomId,
-        publicKey,
-        signal,
-      }),
-      new Promise<never>((_, reject) =>
-        signal.addEventListener("abort", () => reject(new SfuError("DISCONNECTED")), {
-          once: true,
-        }),
-      ),
-    ]);
+  private async requestGrant(publicKey: JsonWebKey, signal: AbortSignal) {
+    if (signal.aborted) throw new SfuError("DISCONNECTED");
+    const { promise, reject } = Promise.withResolvers<never>();
+    const onAbort = () => reject(new SfuError("DISCONNECTED"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    try {
+      const grant = Promise.resolve().then(() => {
+        if (signal.aborted) throw new SfuError("DISCONNECTED");
+        return this.options.getGrant({ purpose: "join", roomId: this.roomId, publicKey, signal });
+      });
+      return await Promise.race([promise, grant]);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
   }
 
-  async connect(request: { signal?: AbortSignal } | { recoverForLeave: true }): Promise<Session> {
+  async connect(
+    request: { signal?: AbortSignal; recovering?: true } | { recoverForLeave: true },
+  ): Promise<Session> {
     const key = await this.key;
     const recoveringForLeave = "recoverForLeave" in request;
     const signal = recoveringForLeave ? undefined : request.signal;
-    let joinSent = recoveringForLeave;
+    const recovering = !recoveringForLeave && request.recovering;
+    let joinSent = recoveringForLeave || !!recovering;
     let interval = 250;
     let retryUntil = Date.now() + JOIN_TIMEOUT_MS;
     while (Date.now() < retryUntil) {
       const canceling = recoveringForLeave || signal?.aborted === true;
-      if (canceling && !joinSent) throw new SfuError("ABORTED");
+      if (canceling && (!joinSent || recovering)) throw new SfuError("ABORTED");
       const deadline = AbortSignal.timeout(
         Math.min(ATTEMPT_TIMEOUT_MS, Math.max(0, retryUntil - Date.now())),
       );
@@ -115,7 +124,8 @@ export class JoinAttempt {
           ["NOT_FOUND", "MEMBER_ENDED"].includes(error.code)
         )
           throw new SfuError("ABORTED");
-        if (!isRetryable(error)) throw error;
+        const lostGrantResponse = joinSent && !channel && error instanceof TypeError;
+        if (!lostGrantResponse && !isRetryable(error)) throw error;
         const remaining = Math.max(0, retryUntil - Date.now());
         const delay = interval / 2 + Math.floor(Math.random() * (interval / 2 + 1));
         await sleep(Math.min(remaining, delay));

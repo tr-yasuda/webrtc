@@ -47,3 +47,20 @@ test("a grant for another signaling URL is never presented", async () => {
     createClient({ signalUrl, audience: "test", getGrant }).join(crypto.randomUUID()),
   ).rejects.toMatchObject({ code: "GRANT_INVALID" });
 });
+
+test("canceling inside getGrant stops waiting for a grant that never settles", async () => {
+  const controller = new AbortController();
+  const client = createClient({
+    signalUrl,
+    audience: "test",
+    getGrant() {
+      controller.abort();
+      return new Promise<never>(() => {});
+    },
+  });
+  await expect(
+    client.join(crypto.randomUUID(), { signal: controller.signal }),
+  ).rejects.toMatchObject({
+    code: "ABORTED",
+  });
+});
