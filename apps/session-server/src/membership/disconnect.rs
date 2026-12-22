@@ -51,7 +51,21 @@ impl Session {
     }
 
     pub(super) async fn disconnect(self, app: &Membership) {
+        self.disconnect_at(app, now()).await;
+    }
+
+    pub(super) fn reconcile_join(self, app: &Membership, version: i64) {
+        let app = app.clone();
         let lost_at = now();
+        tokio::spawn(async move {
+            while app.ledger.fence_join(self.target, version).await.is_err() {
+                sleep(Duration::from_millis(250)).await;
+            }
+            self.disconnect_at(&app, lost_at).await;
+        });
+    }
+
+    async fn disconnect_at(self, app: &Membership, lost_at: u64) {
         loop {
             match self.record_loss(app, lost_at).await {
                 Ok(until) => return self.expire(app, until).await,

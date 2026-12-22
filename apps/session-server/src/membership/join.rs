@@ -158,10 +158,15 @@ impl Membership {
                         permissions: request.permissions,
                     })
                     .apply(next);
-                self.ledger
-                    .commit(&room, Some(id), Some((&binding, record)))
-                    .await?;
                 let session = Session { target, id, socket };
+                if let Err(error) = self
+                    .ledger
+                    .commit(&room, Some(id), Some((&binding, record)))
+                    .await
+                {
+                    session.reconcile_join(self, room.version);
+                    return Err(error);
+                }
                 if let Some(until) = next.deadline() {
                     session.clone().schedule_expiry(self, until);
                 }

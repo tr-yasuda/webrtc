@@ -1,5 +1,5 @@
 use crate::{Failure, grants::Permissions, rooms::RoomId};
-use etcd_client::{Compare, CompareOp, GetOptions, Txn, TxnOp};
+use etcd_client::{Compare, CompareOp, GetOptions, PutOptions, Txn, TxnOp};
 use room_membership::{EndReason, Participation};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -65,7 +65,7 @@ impl Member {
 
 pub(super) struct Snapshot {
     target: RoomId,
-    version: i64,
+    pub(super) version: i64,
     pub(super) revision: u64,
     pub(super) members: BTreeMap<Uuid, Member>,
     join: Option<JoinRecord>,
@@ -296,6 +296,29 @@ impl Ledger {
                 .map_err(|_| UNAVAILABLE)?;
         }
         Ok(members)
+    }
+
+    pub(super) async fn fence_join(&self, target: RoomId, version: i64) -> Result<(), Failure> {
+        // 応答消失後の再読より遅く Join が確定しないよう、同じ版を条件に先に更新する。
+        // 版が既に進んでいれば、その Join が今後この条件で確定することはない。
+        let key = format!("{}revision", target.prefix());
+        let tx = Txn::new()
+            .when([
+                self.owner.guard(),
+                Compare::mod_revision(key.clone(), CompareOp::Equal, version),
+            ])
+            .and_then([TxnOp::put(
+                key,
+                "",
+                Some(PutOptions::new().with_ignore_value()),
+            )]);
+        self.owner
+            .db
+            .clone()
+            .txn(tx)
+            .await
+            .map_err(|_| UNAVAILABLE)?;
+        Ok(())
     }
 
     pub(super) async fn commit(
