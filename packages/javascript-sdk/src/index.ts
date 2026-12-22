@@ -51,33 +51,45 @@ async function waitForShared<T>(operation: Promise<T>, signal?: AbortSignal): Pr
 }
 
 export function createClient(options: Options): Client {
-  const rooms = new Map<string, Promise<RoomHandle>>();
+  type Unresolved = { attempt: JoinAttempt; canceled: boolean };
+  const rooms = new Map<string, Promise<RoomHandle> | Unresolved>();
   return {
     async join(roomId, { signal } = {}) {
       const existing = rooms.get(roomId);
-      if (existing) {
+      if (existing instanceof Promise) {
         const room = await waitForShared(existing, signal);
         if (signal?.aborted) throw new SfuError("ABORTED");
         if (room.getState().status !== "leaving" && room.getState().status !== "ended") return room;
         await waitForShared(room.leave(), signal);
         return this.join(roomId, { signal });
       }
-      const attempt = new JoinAttempt(options, roomId);
+      if (signal?.aborted) throw new SfuError("ABORTED");
+      const attempt = existing?.attempt ?? new JoinAttempt(options, roomId);
+      const stop = existing?.canceled ? AbortSignal.abort() : signal;
       const clear = () => {
         if (rooms.get(roomId) === pending) rooms.delete(roomId);
       };
       const pending = attempt
-        .connect({ signal })
+        .connect({ signal: stop })
         .then(async (session) => {
           const room = new Room(session, attempt, clear);
-          if (signal?.aborted) {
+          if (stop?.aborted) {
             await room.leave();
             throw new SfuError("ABORTED");
           }
           return room;
         })
         .catch((error) => {
-          clear();
+          if (
+            rooms.get(roomId) === pending &&
+            attempt.hasSentJoin &&
+            error instanceof SfuError &&
+            (error.code === "REAUTH_REQUIRED" || error.code === "JOIN_OUTCOME_UNKNOWN")
+          ) {
+            rooms.set(roomId, { attempt, canceled: stop?.aborted === true });
+          } else {
+            clear();
+          }
           throw error;
         });
       rooms.set(roomId, pending);

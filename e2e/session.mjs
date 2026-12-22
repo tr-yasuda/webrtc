@@ -289,6 +289,8 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
   const traces = {
     normal: "joinedTest",
     lost: "responseLostTest",
+    login: "responseLostTest",
+    unknown: "responseLostTest",
     stale: "staleLeaveTest",
     leaveLost: "leaveResponseLostTest",
     cancelBefore: "canceledFirstTest",
@@ -369,6 +371,12 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
       let grants = 0;
       options.getGrant = async (request) => {
         grants++;
+        if (scenario === "login" && grants === 2) throw new SfuError("REAUTH_REQUIRED");
+        if (scenario === "unknown" && grants === 2) {
+          const expired = performance.now() + 120001;
+          t.mock.method(performance, "now", () => expired);
+          throw new SfuError("AUTH_UNAVAILABLE");
+        }
         if (scenario === "lost" && grants === 2) throw new TypeError("fetch failed");
         if (scenario === "disconnected" && grants === 2) {
           for (let i = 0; i < 100; i++) {
@@ -380,7 +388,13 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
         return issue(request);
       };
       const client = createClient(options);
-      const pending = client.join(roomId, { signal: abort.signal });
+      let pending = client.join(roomId, { signal: abort.signal });
+      if (scenario === "login" || scenario === "unknown") {
+        const code = scenario === "login" ? "REAUTH_REQUIRED" : "JOIN_OUTCOME_UNKNOWN";
+        await assert.rejects(pending, { code });
+        t.mock.restoreAll();
+        pending = client.join(roomId);
+      }
       if (scenario.startsWith("cancel")) {
         await assert.rejects(pending, { code: "ABORTED" });
         if (delayed) {
@@ -409,7 +423,7 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
           );
           assert.equal(await lateReply.promise, "STALE_GENERATION");
         }
-        if (scenario === "lost") {
+        if (traceName === "responseLostTest") {
           assert.equal(joined.memberId, originalMemberId);
           const closed = once(sockets[0], "close");
           sockets[0].release();

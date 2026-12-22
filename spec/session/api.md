@@ -82,7 +82,7 @@ interface RoomHandle {
 
 リモートトラックに対しアプリが `stop()` を呼ぶ必要はない。購読終了時や経路の置き換え時に SDK が対応する受信割当を破棄する。
 
-`SfuError` は機械判定用の `code`、`retryAfterMs?` を持つ。WSS のエラーコードに加え、SDK は `REAUTH_REQUIRED`、`ABORTED`、`INVALID_TRACK`、`CLOSED`、`JOIN_OUTCOME_UNKNOWN` を使う。応答を失った操作は再送で結果を確認し、成功・恒久的失敗・参加終了のどれかが分かるまで Promise を未解決にする。退出後の公開・購読は `CLOSED` で拒否する。期限までに入室の結果が分からなければ `join()` は `JOIN_OUTCOME_UNKNOWN` で拒否する。アプリは未解決の終了処理と確定済みの終了を状態で区別できる。
+`SfuError` は機械判定用の `code`、`retryAfterMs?` を持つ。WSS のエラーコードに加え、SDK は `REAUTH_REQUIRED`、`ABORTED`、`INVALID_TRACK`、`CLOSED`、`JOIN_OUTCOME_UNKNOWN` を使う。応答を失った操作は再送で結果を確認し、成功・恒久的失敗・参加終了のどれかが分かるまで Promise を未解決にする。退出後の公開・購読は `CLOSED` で拒否する。期限までに入室の結果が分からなければ `join()` は `JOIN_OUTCOME_UNKNOWN` で拒否する。送信済みの入室結果が分からないまま `REAUTH_REQUIRED` または `JOIN_OUTCOME_UNKNOWN` を受け取った場合、同じ Client で同じ Room に `join()` を呼び直すと、元の要求 ID と提示鍵で照会を再開する。アプリは未解決の終了処理と確定済みの終了を状態で区別できる。
 
 ## 受信と復旧を表示する
 

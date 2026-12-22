@@ -60,6 +60,12 @@ async function receiveSession(
 }
 
 export class JoinAttempt {
+  private sent = false;
+
+  get hasSentJoin() {
+    return this.sent;
+  }
+
   private readonly id = crypto.randomUUID();
   private readonly key = identity();
   private readonly options: Options;
@@ -93,13 +99,12 @@ export class JoinAttempt {
     const recoveringForLeave = "recoverForLeave" in request;
     const signal = recoveringForLeave ? undefined : request.signal;
     const recovering = !recoveringForLeave && request.recovering;
-    let joinSent = recoveringForLeave || !!recovering;
     let interval = 250;
     let retryUntil = performance.now() + JOIN_TIMEOUT_MS;
     const remainingMs = () => Math.max(0, Math.ceil(retryUntil - performance.now()));
     while (remainingMs() > 0) {
       const canceling = recoveringForLeave || signal?.aborted === true;
-      if (canceling && (!joinSent || recovering)) throw new SfuError("ABORTED");
+      if (canceling && (!this.sent || recovering)) throw new SfuError("ABORTED");
       const deadline = AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remainingMs()));
       const stop = signal && !canceling ? AbortSignal.any([signal, deadline]) : deadline;
       let minimum = 0;
@@ -123,9 +128,9 @@ export class JoinAttempt {
           proof,
           ...(canceling ? { cancel: true } : {}),
         });
-        if (!joinSent) {
+        if (!this.sent) {
           retryUntil = performance.now() + JOIN_TIMEOUT_MS;
-          joinSent = true;
+          this.sent = true;
         }
         const reply = await channel.receive("session.join", this.id);
         if (reply.status === "ok") return await receiveSession(channel, reply.body);
@@ -141,7 +146,7 @@ export class JoinAttempt {
           ["NOT_FOUND", "MEMBER_ENDED"].includes(error.code)
         )
           throw new SfuError("ABORTED");
-        const lostGrantResponse = joinSent && !channel && error instanceof TypeError;
+        const lostGrantResponse = this.sent && !channel && error instanceof TypeError;
         if (!lostGrantResponse && !isRetryable(error)) throw error;
         if (error instanceof SfuError) minimum = error.retryAfterMs ?? 0;
       } finally {
