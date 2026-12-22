@@ -1,16 +1,15 @@
 use super::{Membership, ledger::Member};
-use crate::{Failure, access::credential, rooms::RoomId};
+use crate::{Failure, access::authenticate, rooms::RoomId};
 use axum::{
     Json,
     extract::{Path, State},
     http::HeaderMap,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 impl Member {
-    pub(super) fn status(&self, id: Uuid) -> serde_json::Value {
-        use serde_json::json;
+    pub(super) fn status(&self, id: Uuid) -> Value {
         match &self.reason {
             Some(reason) => {
                 json!({"memberId": id, "status": "ended", "reason": reason, "generation": 0})
@@ -24,21 +23,16 @@ impl Member {
 
 pub(super) async fn get(
     State(app): State<Membership>,
-    h: HeaderMap,
+    headers: HeaderMap,
     Path((room, id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<Value>, Failure> {
-    let c = credential(&app.credentials, &h)?;
-    let state = app
-        .ledger
-        .read(
-            RoomId {
-                tenant: c.tenant,
-                room,
-            },
-            None,
-        )
-        .await?;
+    let credential = authenticate(&app.credentials, &headers)?;
+    let target = RoomId {
+        tenant: credential.tenant,
+        room,
+    };
+    let state = app.ledger.read(target, None).await?;
     let member = state.members.get(&id).ok_or(Failure("NOT_FOUND"))?;
-    c.allow("read")?;
+    credential.allow("read")?;
     Ok(Json(member.status(id)))
 }

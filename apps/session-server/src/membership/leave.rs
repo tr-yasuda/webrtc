@@ -3,13 +3,14 @@ use crate::Failure;
 use room_membership::Command;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Leave {}
 
 impl Session {
-    pub(super) async fn leave(&self, app: &Membership, request_id: &str) -> Result<Value, Failure> {
+    pub(super) async fn leave(&self, app: &Membership, request_id: Uuid) -> Result<Value, Failure> {
         let state = self
             .change(
                 app,

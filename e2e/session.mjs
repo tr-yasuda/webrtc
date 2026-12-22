@@ -57,7 +57,7 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
       const requests = [];
       const snapshots = [];
       let delayed;
-      let original;
+      let originalMemberId;
       const lateReply = Promise.withResolvers();
       class Socket extends NativeSocket {
         constructor(url, protocols) {
@@ -75,22 +75,23 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
               }
               return;
             }
-            if (message.op === "session.leave") lateReply.resolve(message.error?.code);
-            if (message.op === "session.join") {
-              if (scenario === "cancelBefore") {
-                lateReply.resolve(message.error?.code);
-              } else {
-                original = message.body.memberId;
-                if (scenario === "disconnected") {
-                  this.release();
-                  e.stopImmediatePropagation();
-                  return;
-                }
-                if (scenario === "cancelAfter") abort.abort();
-                this.dispatchEvent(new Event("close"));
-              }
+            if (message.op === "session.challenge") return;
+            e.stopImmediatePropagation();
+            if (
+              message.op === "session.leave" ||
+              (message.op === "session.join" && scenario === "cancelBefore")
+            ) {
+              lateReply.resolve(message.error?.code);
+              return;
             }
-            if (message.op !== "session.challenge") e.stopImmediatePropagation();
+            if (message.op !== "session.join") return;
+            originalMemberId = message.body.memberId;
+            if (scenario === "disconnected") {
+              this.release();
+              return;
+            }
+            if (scenario === "cancelAfter") abort.abort();
+            this.dispatchEvent(new Event("close"));
           });
         }
         send(wire) {
@@ -127,14 +128,14 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
           assert.equal(await lateReply.promise, "NOT_FOUND");
           assert.equal(Object.keys(ledger().members).length, 0);
         } else {
-          assert.equal((await member(original)).body.status, "ended");
+          assert.equal((await member(originalMemberId)).body.status, "ended");
         }
       } else {
-        const [a, b] = await Promise.all([pending, client.join(roomId)]);
-        assert.equal(a, b);
-        assert.equal(await client.join(roomId), a);
-        assert.equal(a.getState().status, "joined");
-        assert.equal(snapshots.at(-1).self.memberId, a.memberId);
+        const [joined, concurrent] = await Promise.all([pending, client.join(roomId)]);
+        assert.equal(joined, concurrent);
+        assert.equal(await client.join(roomId), joined);
+        assert.equal(joined.getState().status, "joined");
+        assert.equal(snapshots.at(-1).self.memberId, joined.memberId);
         assert.deepEqual(snapshots.at(-1).connections, []);
         assert.equal(snapshots.at(-1).placement, "idle");
         if (scenario === "stale") {
@@ -149,21 +150,21 @@ test("Room → grant → WSS → snapshot → leave", { timeout: 60000 }, async 
           assert.equal(await lateReply.promise, "STALE_GENERATION");
         }
         if (scenario === "lost") {
-          assert.equal(a.memberId, original);
+          assert.equal(joined.memberId, originalMemberId);
           const closed = once(sockets[0], "close");
           sockets[0].release();
           await closed;
           await sleep(30);
         }
-        assert.deepEqual(Object.keys(ledger().members), [a.memberId]);
-        assert.equal((await member(a.memberId, 1)).status, 404);
-        const active = (await member(a.memberId)).body;
+        assert.deepEqual(Object.keys(ledger().members), [joined.memberId]);
+        assert.equal((await member(joined.memberId, 1)).status, 404);
+        const active = (await member(joined.memberId)).body;
         validate("MemberStatus", active);
         assert.equal(active.status, "active");
         assert.equal(active.resumeUntil, null);
-        await Promise.all([a.leave(), a.leave()]);
-        assert.equal(a.getState().status, "ended");
-        assert.equal((await member(a.memberId)).body.status, "ended");
+        await Promise.all([joined.leave(), joined.leave()]);
+        assert.equal(joined.getState().status, "ended");
+        assert.equal((await member(joined.memberId)).body.status, "ended");
       }
       assert.equal(requests.length, scenario === "normal" ? 1 : 2);
       assert.equal(new Set(requests).size, 1);

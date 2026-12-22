@@ -24,22 +24,22 @@ pub(super) struct JoinRecord {
 
 impl Member {
     pub(super) fn participation(&self, member: Uuid) -> Result<Participation, Failure> {
-        if self.reason.is_some() && (self.owner != 0 || self.resume_until.is_some()) {
-            return Err(UNAVAILABLE);
+        match (self.reason.as_deref(), self.owner, self.resume_until) {
+            (None, owner, deadline) if owner != 0 => Ok(Participation::Active {
+                member,
+                owner,
+                deadline,
+            }),
+            (Some("left"), 0, None) => Ok(Participation::Ended {
+                member,
+                reason: EndReason::Left,
+            }),
+            (Some("recoveryExpired"), 0, None) => Ok(Participation::Ended {
+                member,
+                reason: EndReason::RecoveryExpired,
+            }),
+            _ => Err(UNAVAILABLE),
         }
-        let reason = match self.reason.as_deref() {
-            None if self.owner != 0 => {
-                return Ok(Participation::Active {
-                    member,
-                    owner: self.owner,
-                    deadline: self.resume_until,
-                });
-            }
-            Some("left") => EndReason::Left,
-            Some("recoveryExpired") => EndReason::RecoveryExpired,
-            _ => return Err(Failure("INTERNAL_UNAVAILABLE")),
-        };
-        Ok(Participation::Ended { member, reason })
     }
 
     pub(super) fn apply(&mut self, state: Participation) {
@@ -60,8 +60,28 @@ pub(super) struct Snapshot {
     version: i64,
     pub(super) revision: u64,
     pub(super) members: BTreeMap<Uuid, Member>,
-    pub(super) join: Option<JoinRecord>,
-    pub(super) grant: Option<String>,
+    join: Option<JoinRecord>,
+    grant: Option<String>,
+}
+
+impl Snapshot {
+    pub(super) fn participation(&self, binding: &Binding<'_>) -> Result<Participation, Failure> {
+        if self.grant.as_ref().is_some_and(|key| key != binding.key) {
+            return Err(Failure("GRANT_INVALID"));
+        }
+        match &self.join {
+            None => Ok(Participation::Pending),
+            Some(JoinRecord {
+                member: None,
+                canceled: true,
+            }) => Ok(Participation::Canceled),
+            Some(JoinRecord {
+                member: Some(id),
+                canceled: false,
+            }) => self.members.get(id).ok_or(UNAVAILABLE)?.participation(*id),
+            _ => Err(UNAVAILABLE),
+        }
+    }
 }
 
 pub(super) struct Binding<'a> {
@@ -70,6 +90,7 @@ pub(super) struct Binding<'a> {
 }
 
 const UNAVAILABLE: Failure = Failure("INTERNAL_UNAVAILABLE");
+
 fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
     serde_json::from_slice(bytes).map_err(|_| UNAVAILABLE)
 }
@@ -95,9 +116,9 @@ impl Ledger {
             get("revision", None),
             get("members/", Some(GetOptions::new().with_prefix())),
         ];
-        if let Some(b) = binding {
-            reads.push(get(&format!("joins/{}", b.key), None));
-            reads.push(get(&format!("grants/{}", b.jti), None));
+        if let Some(binding) = binding {
+            reads.push(get(&format!("joins/{}", binding.key), None));
+            reads.push(get(&format!("grants/{}", binding.jti), None));
         }
         let txn = db
             .txn(Txn::new().and_then(reads))
@@ -146,21 +167,15 @@ impl Ledger {
             writes.push(put(
                 format!("{prefix}members/{id}"),
                 state.members.get(&id).ok_or(UNAVAILABLE)?,
-            )?)
+            )?);
         }
-        if let Some((b, record)) = binding {
-            writes.push(put(format!("{prefix}joins/{}", b.key), record)?);
-            writes.push(put(format!("{prefix}grants/{}", b.jti), b.key)?)
+        if let Some((binding, record)) = binding {
+            writes.push(put(format!("{prefix}joins/{}", binding.key), record)?);
+            writes.push(put(format!("{prefix}grants/{}", binding.jti), binding.key)?);
         }
         let tx = Txn::new().when([guard]).and_then(writes);
-        if !self
-            .0
-            .clone()
-            .txn(tx)
-            .await
-            .map_err(|_| UNAVAILABLE)?
-            .succeeded()
-        {
+        let result = self.0.clone().txn(tx).await.map_err(|_| UNAVAILABLE)?;
+        if !result.succeeded() {
             return Err(UNAVAILABLE);
         }
         Ok(())

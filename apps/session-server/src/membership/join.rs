@@ -14,7 +14,6 @@ use uuid::Uuid;
 pub(super) struct Join {
     token: String,
     proof: String,
-    #[serde(default)]
     cancel: Option<bool>,
 }
 
@@ -37,35 +36,41 @@ pub(super) async fn handle(
         &body.token,
         &body.proof,
         nonce,
-        crate::id(&req.request_id).ok_or(Failure("BAD_REQUEST"))?,
+        req.request_id,
         &app.credentials,
     )?;
     let (session, room) = app.admit(target, admission, body.cancel.is_some()).await?;
-    let id = session.id;
-    let member = &room.members[&id];
-    let members: Vec<_> = room
-        .members
-        .iter()
-        .filter(|(_, m)| m.reason.is_none())
-        .map(|(id, _)| id)
-        .collect();
-    let reply = json!({
-        "type": "response", "op": req.op, "requestId": req.request_id, "status": "ok",
-        "body": {"memberId": id, "generation": 0, "revision": room.revision}
-    });
-    let snapshot = json!({
-        "type": "event", "op": "session.snapshot",
-        "body": {
-            "revision": room.revision, "self": member.status(id), "permissions": member.permissions,
-            "members": members, "publications": [], "subscriptions": [],
-            "placement": "idle", "connections": [], "routes": []
+    Ok(Joined::new(session, &room, req))
+}
+
+impl Joined {
+    fn new(session: Session, room: &Snapshot, req: &Request<Join>) -> Self {
+        let id = session.id;
+        let member = &room.members[&id];
+        let members: Vec<_> = room
+            .members
+            .iter()
+            .filter(|(_, m)| m.reason.is_none())
+            .map(|(id, _)| id)
+            .collect();
+        let reply = json!({
+            "type": "response", "op": req.op, "requestId": req.request_id, "status": "ok",
+            "body": {"memberId": id, "generation": 0, "revision": room.revision}
+        });
+        let snapshot = json!({
+            "type": "event", "op": "session.snapshot",
+            "body": {
+                "revision": room.revision, "self": member.status(id), "permissions": member.permissions,
+                "members": members, "publications": [], "subscriptions": [],
+                "placement": "idle", "connections": [], "routes": []
+            }
+        });
+        Self {
+            session,
+            reply,
+            snapshot,
         }
-    });
-    Ok(Joined {
-        session,
-        reply,
-        snapshot,
-    })
+    }
 }
 
 impl Membership {
@@ -80,25 +85,7 @@ impl Membership {
             jti: &request.jti,
         };
         let mut room = self.ledger.read(target, Some(&binding)).await?;
-        if room.grant.as_ref().is_some_and(|key| key != binding.key) {
-            return Err(Failure("GRANT_INVALID"));
-        }
-        let current = match room.join {
-            None => Participation::Pending,
-            Some(JoinRecord {
-                member: None,
-                canceled: true,
-            }) => Participation::Canceled,
-            Some(JoinRecord {
-                member: Some(id),
-                canceled: false,
-            }) => room
-                .members
-                .get(&id)
-                .ok_or(Failure("INTERNAL_UNAVAILABLE"))?
-                .participation(id)?,
-            _ => return Err(Failure("INTERNAL_UNAVAILABLE")),
-        };
+        let current = room.participation(&binding)?;
         let socket = rand::random_range(1..=u64::MAX);
         let command = if cancel {
             Command::Cancel { socket }

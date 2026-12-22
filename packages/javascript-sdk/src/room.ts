@@ -1,5 +1,5 @@
 import type { RoomState, RoomHandle } from "./index.js";
-import { sleep, transient, type JoinAttempt, type Session } from "./join.js";
+import { sleep, isRetryable, type JoinAttempt, type Session } from "./join.js";
 import { SfuError } from "./socket.js";
 
 export class Room implements RoomHandle {
@@ -9,7 +9,8 @@ export class Room implements RoomHandle {
   private readonly clear: () => void;
   private state: RoomState;
   private leaving?: Promise<void>;
-  private listeners = new Set<(state: RoomState) => void>();
+  private readonly listeners = new Set<(state: RoomState) => void>();
+
   constructor(session: Session, attempt: JoinAttempt, clear: () => void) {
     this.session = session;
     this.memberId = session.memberId;
@@ -24,15 +25,18 @@ export class Room implements RoomHandle {
       subscriptions: empty,
     });
   }
+
   getState() {
     return this.state;
   }
+
   watchState(listener: (state: RoomState) => void) {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   }
+
   private update(state: RoomState) {
     this.state = Object.freeze(state);
     const listeners = Array.from(this.listeners);
@@ -46,9 +50,10 @@ export class Room implements RoomHandle {
       }
     }
   }
+
   leave() {
     if (!this.leaving) {
-      this.leaving = this.confirm()
+      this.leaving = this.confirmLeave()
         .then((endReason) => {
           this.clear();
           this.update({ ...this.state, status: "ended", members: Object.freeze([]), endReason });
@@ -61,19 +66,20 @@ export class Room implements RoomHandle {
     }
     return this.leaving;
   }
-  private async confirm(): Promise<RoomState["endReason"]> {
-    const request = crypto.randomUUID();
+
+  private async confirmLeave(): Promise<RoomState["endReason"]> {
+    const requestId = crypto.randomUUID();
     let reconnect = false;
     for (;;) {
       try {
         if (reconnect) {
-          this.session = await this.attempt.connect(undefined, true);
+          this.session = await this.attempt.connect({ recoverForLeave: true });
           if (this.session.memberId !== this.memberId) throw new SfuError("BAD_REQUEST");
           reconnect = false;
         }
         const { channel } = this.session;
-        channel.send("session.leave", request, {});
-        const reply = await channel.receive("session.leave", request);
+        channel.send("session.leave", requestId, {});
+        const reply = await channel.receive("session.leave", requestId);
         if (reply.status === "pending") {
           await sleep(reply.retryAfterMs);
           continue;
@@ -89,7 +95,7 @@ export class Room implements RoomHandle {
       } catch (error) {
         this.session.channel.close();
         if (error instanceof SfuError && error.code === "MEMBER_ENDED") return undefined;
-        if (!transient(error)) throw error;
+        if (!isRetryable(error)) throw error;
         reconnect = true;
         await sleep(250);
       }

@@ -1,5 +1,6 @@
 export class SfuError extends Error {
   readonly code: string;
+
   constructor(code: string) {
     super(code);
     this.code = code;
@@ -7,13 +8,14 @@ export class SfuError extends Error {
 }
 
 export class Channel {
-  private socket: WebSocket;
-  private queue: string[] = [];
+  private readonly socket: WebSocket;
+  private readonly queue: string[] = [];
   private wake?: () => void;
   private stopped = false;
+
   constructor(url: string) {
-    const ws = (this.socket = new WebSocket(url, "sfu.v1"));
-    ws.onmessage = (e) => {
+    this.socket = new WebSocket(url, "sfu.v1");
+    this.socket.onmessage = (e) => {
       if (this.stopped) return;
       if (
         typeof e.data !== "string" ||
@@ -26,16 +28,18 @@ export class Channel {
       this.queue.push(e.data);
       this.wake?.();
     };
-    ws.onclose = ws.onerror = () => {
+    this.socket.onclose = this.socket.onerror = () => {
       this.stopped = true;
       this.wake?.();
     };
   }
+
   close() {
     this.stopped = true;
     this.socket.close();
     this.wake?.();
   }
+
   async receive(op: string, requestId?: string, wait = 10000) {
     if (!this.queue.length && !this.stopped) {
       await new Promise<void>((resolve) => {
@@ -60,6 +64,7 @@ export class Channel {
     if (msg.status === "error") throw new SfuError(msg.error.code);
     return msg;
   }
+
   send(op: string, requestId: string, body: object) {
     if (this.stopped || this.socket.readyState !== WebSocket.OPEN)
       throw new SfuError("DISCONNECTED");

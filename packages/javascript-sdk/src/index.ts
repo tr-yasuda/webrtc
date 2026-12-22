@@ -1,7 +1,9 @@
 import { JoinAttempt } from "./join.js";
 import { Room } from "./room.js";
 import { SfuError } from "./socket.js";
+
 export { SfuError };
+
 export type GrantRequest = {
   purpose: "join";
   roomId: string;
@@ -22,15 +24,18 @@ export type RoomState = Readonly<{
   ownPublications: readonly never[];
   subscriptions: readonly never[];
 }>;
+
 export interface RoomHandle {
   readonly memberId: string;
   getState(): RoomState;
   watchState(listener: (state: RoomState) => void): () => void;
   leave(): Promise<void>;
 }
+
 export interface Client {
   join(roomId: string, options?: { signal?: AbortSignal }): Promise<RoomHandle>;
 }
+
 export function createClient(options: Options): Client {
   const rooms = new Map<string, Promise<RoomHandle>>();
   return {
@@ -45,7 +50,7 @@ export function createClient(options: Options): Client {
       const attempt = new JoinAttempt(options, roomId);
       const clear = () => rooms.delete(roomId);
       const pending = attempt
-        .connect(signal)
+        .connect({ signal })
         .then(async (session) => {
           const room = new Room(session, attempt, clear);
           if (signal?.aborted) {

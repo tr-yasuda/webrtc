@@ -18,30 +18,30 @@ pub struct Credential {
     operations: Vec<String>,
 }
 
-pub fn credential<'a>(
+pub fn authenticate<'a>(
     credentials: &'a [Credential],
-    h: &HeaderMap,
+    headers: &HeaderMap,
 ) -> Result<&'a Credential, Failure> {
     let invalid = Failure("UNAUTHENTICATED");
-    let (id, secret) = h
+    let (id, secret) = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
         .and_then(|v| v.split_once('.'))
         .ok_or(invalid)?;
-    let c = credentials
+    let credential = credentials
         .iter()
-        .find(|c| c.id.to_string() == id)
+        .find(|credential| credential.id.to_string() == id)
         .ok_or(invalid)?;
     let bytes = B64.decode(secret).map_err(|_| invalid)?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
     if bytes.len() != 32
-        || !bool::from(c.digest.as_bytes().ct_eq(digest.as_bytes()))
-        || c.expires <= now() / 1000
+        || !bool::from(credential.digest.as_bytes().ct_eq(digest.as_bytes()))
+        || credential.expires <= now() / 1000
     {
         return Err(invalid);
     }
-    Ok(c)
+    Ok(credential)
 }
 
 impl Credential {

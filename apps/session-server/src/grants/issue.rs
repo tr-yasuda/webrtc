@@ -1,7 +1,7 @@
 use super::{Claims, Confirmation, Permissions, PublicKey};
 use crate::{
     Failure,
-    access::{Credential, Credentials, credential},
+    access::{Credential, Credentials, authenticate},
     now,
     rooms::{RoomId, Rooms},
 };
@@ -55,20 +55,20 @@ struct GrantRequest {
 
 async fn grant(
     State(app): State<Grants>,
-    h: HeaderMap,
+    headers: HeaderMap,
     Path(room): Path<Uuid>,
     Json(req): Json<GrantRequest>,
 ) -> Result<impl IntoResponse, Failure> {
-    let c = credential(&app.credentials, &h)?;
+    let credential = authenticate(&app.credentials, &headers)?;
 
     app.rooms
         .require(RoomId {
-            tenant: c.tenant,
+            tenant: credential.tenant,
             room,
         })
         .await?;
-    c.allow("grant")?;
-    let grant = app.signer.issue(c, room, req)?;
+    credential.allow("grant")?;
+    let grant = app.signer.issue(credential, room, req)?;
     Ok((
         StatusCode::CREATED,
         [(header::CACHE_CONTROL, "no-store")],
@@ -77,32 +77,42 @@ async fn grant(
 }
 
 impl Signer {
-    fn issue(&self, c: &Credential, room: Uuid, r: GrantRequest) -> Result<Value, Failure> {
-        if r.purpose != "join" || r.subject.is_empty() || r.subject.chars().count() > 128 {
+    fn issue(
+        &self,
+        credential: &Credential,
+        room: Uuid,
+        request: GrantRequest,
+    ) -> Result<Value, Failure> {
+        if request.purpose != "join"
+            || request.subject.is_empty()
+            || request.subject.chars().count() > 128
+        {
             return Err(Failure("BAD_REQUEST"));
         }
-        r.public_key.verifier()?;
+        request.public_key.verifier()?;
         let iat = now() / 1000;
         let claims = Claims {
             iss: self.origin.clone(),
             aud: self.audience.clone(),
-            sub: r.subject,
-            tenant_id: c.tenant,
+            sub: request.subject,
+            tenant_id: credential.tenant,
             room_id: room,
-            credential_id: c.id,
-            purpose: r.purpose,
-            permissions: r.permissions,
+            credential_id: credential.id,
+            purpose: request.purpose,
+            permissions: request.permissions,
             iat,
             nbf: iat - 1,
             exp: iat + 60,
             jti: B64.encode(rand::random::<[u8; 16]>()),
-            cnf: Confirmation { jwk: r.public_key },
+            cnf: Confirmation {
+                jwk: request.public_key,
+            },
         };
-        let mut h = Header::new(Algorithm::ES256);
-        h.typ = Some("sfu-grant+jwt".into());
-        h.kid = Some(self.kid.clone());
+        let mut header = Header::new(Algorithm::ES256);
+        header.typ = Some("sfu-grant+jwt".into());
+        header.kid = Some(self.kid.clone());
         let token =
-            encode(&h, &claims, &self.signing).map_err(|_| Failure("INTERNAL_UNAVAILABLE"))?;
+            encode(&header, &claims, &self.signing).map_err(|_| Failure("INTERNAL_UNAVAILABLE"))?;
         Ok(json!({"token": token, "expiresAt": claims.exp, "signalUrl": self.signal_url}))
     }
 }

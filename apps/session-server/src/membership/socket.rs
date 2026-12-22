@@ -13,9 +13,10 @@ use axum::{
     response::Response,
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error};
 use serde_json::{Value, json};
 use tokio::time::{Duration, timeout};
+use uuid::Uuid;
 
 pub(super) async fn upgrade(
     State(app): State<Membership>,
@@ -39,8 +40,14 @@ pub(super) async fn upgrade(
 pub(super) struct Request<T> {
     r#type: String,
     pub(super) op: String,
-    pub(super) request_id: String,
+    #[serde(deserialize_with = "request_id")]
+    pub(super) request_id: Uuid,
     pub(super) body: T,
+}
+
+fn request_id<'de, D: Deserializer<'de>>(input: D) -> Result<Uuid, D::Error> {
+    let value = String::deserialize(input)?;
+    crate::id(&value).ok_or_else(|| D::Error::custom("invalid requestId"))
 }
 
 async fn close(ws: &mut WebSocket, code: u16) {
@@ -62,7 +69,6 @@ async fn receive<T: serde::de::DeserializeOwned>(
                 if let Ok(req) = serde_json::from_str::<Request<T>>(&s)
                     && req.r#type == "request"
                     && req.op == op
-                    && crate::id(&req.request_id).is_some()
                 {
                     return Some(req);
                 }
@@ -115,7 +121,7 @@ async fn serve(ws: &mut WebSocket, app: &Membership) {
     };
     if send(ws, reply).await && send(ws, snapshot).await {
         while let Some(req) = receive::<Leave>(ws, "session.leave").await {
-            match session.leave(app, &req.request_id).await {
+            match session.leave(app, req.request_id).await {
                 Ok(reply) => {
                     send(ws, reply).await;
                     close(ws, 1000).await;

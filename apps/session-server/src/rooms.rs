@@ -1,6 +1,6 @@
 use crate::{
     Failure,
-    access::{Credentials, credential},
+    access::{Credentials, authenticate},
 };
 use axum::{
     Json, Router,
@@ -84,19 +84,19 @@ impl Rooms {
 struct Empty {}
 async fn create(
     State((credentials, rooms)): State<(Credentials, Rooms)>,
-    h: HeaderMap,
+    headers: HeaderMap,
     Json(_): Json<Empty>,
 ) -> Result<impl IntoResponse, Failure> {
-    let c = credential(&credentials, &h)?;
-    c.allow("create")?;
-    let key = h
+    let credential = authenticate(&credentials, &headers)?;
+    credential.allow("create")?;
+    let key = headers
         .get("idempotency-key")
         .and_then(|s| s.to_str().ok())
         .and_then(crate::id)
         .ok_or(Failure("BAD_REQUEST"))?;
-    let room = rooms.create(c.tenant, key).await?;
+    let room = rooms.create(credential.tenant, key).await?;
     Ok((
         StatusCode::CREATED,
-        Json(json!({"tenantId": c.tenant, "roomId": room})),
+        Json(json!({"tenantId": credential.tenant, "roomId": room})),
     ))
 }
