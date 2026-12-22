@@ -1,4 +1,4 @@
 tasks:
   check:
     command: bash check.sh
-    deps: [spec:install]
+    deps: [javascript-sdk:types, room-control:build]

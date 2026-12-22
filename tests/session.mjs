@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { validate } from "../spec/protocol/registry.ts";
 import { start } from "./fixture.mjs";
-import { createClient } from "../sdk/client.ts";
+import { createClient } from "../packages/javascript-sdk/client.ts";
 
 const NativeSocket = globalThis.WebSocket;
 

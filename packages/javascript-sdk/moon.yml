@@ -1,0 +1,4 @@
+tasks:
+  types:
+    command: pnpm --dir ../../spec exec tsc -p ../packages/javascript-sdk
+    deps: [spec:install]

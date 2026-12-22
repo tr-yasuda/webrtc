@@ -8,6 +8,4 @@ trap 'rm -rf "$JOIN_TRACES"' EXIT
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo build --locked
-(cd spec && pnpm exec tsc -p ../sdk)
 node --test tests/session.mjs

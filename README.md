@@ -2,7 +2,7 @@
 
 [SFU の形式仕様](spec/README.md)では、公開・購読とサーバーの交換を Lean 4 と Quint で検証します。
 
-[TypeScript SDK](sdk/client.ts) と [Rust サーバー](control/src/main.rs) で、Room の作成、参加許可の発行、入室、取消、退出をローカルで試せます。メディアの公開と購読はまだ実装していません。
+[JavaScript SDK](packages/javascript-sdk/client.ts) と [Rust サーバー](apps/room-control/src/main.rs) で、Room の作成、参加許可の発行、入室、取消、退出をローカルで試せます。メディアの公開と購読はまだ実装していません。
 
 ## 開発環境
 

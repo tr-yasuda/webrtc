@@ -1,3 +1,3 @@
 [workspace]
-members = ["control"]
+members = ["apps/room-control"]
 resolver = "3"

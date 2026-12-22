@@ -19,9 +19,13 @@
 | `moon run spec:protocol` | TypeScript の型、JSON Schema、送信サイズを検査する |
 | `moon run spec:lean` | Lean のモデルをビルドする |
 | `moon run spec:test` | 上の 2 項目と Quint の固定テストを実行する |
-| `moon run spec:check` | CI と同じ全検査を実行する。Veil の状態探索と Lean の証明を含む |
+| `moon run spec:check` | Veil の状態探索と Lean の証明を含む形式仕様の全検査を実行する |
+| `moon run session:check` | Rust サーバーと JavaScript SDK を検査し、入退室の結果を Quint の操作列と照合する |
 
 ## 書式と命名
+
+実行するアプリケーションは `apps/room-control` のように `apps/` に置く。
+ライブラリは `packages/` に置き、SDK は `packages/javascript-sdk` のように対象を名前に含める。
 
 1 ファイル 1 責務を原則とし、コードコメントは日本語で書く。
 [.editorconfig](.editorconfig) に従い、UTF-8、LF、末尾改行を使う。インデントは Nix が空白 2 個、Rust が 4 個。

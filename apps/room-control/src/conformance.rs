@@ -10,7 +10,7 @@ fn replay_join_session() {
     } else {
         generated = tempfile::tempdir().unwrap();
         let status = Command::new("bash")
-            .current_dir("../spec")
+            .current_dir("../../spec")
             .arg("scripts/join-traces.sh")
             .arg(generated.path())
             .status()

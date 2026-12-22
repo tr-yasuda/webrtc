@@ -23,7 +23,7 @@ moon run spec:check
 
 ## 入室と退出の実装を検査する
 
-リポジトリのルートで `moon run session:check` を実行する。[Quint の操作列](quint/joinSessionTests.qnt) を ITF で出力し、Rust の Room に再生する。各操作の後に参加者数、取消、所有者、切断、終了を照合する。不一致なら [再生テスト](../control/src/conformance.rs) で該当する操作と台帳を確認する。
+リポジトリのルートで `moon run session:check` を実行する。[Quint の操作列](quint/joinSessionTests.qnt) を ITF で出力し、Rust の Room に再生する。各操作の後に参加者数、取消、所有者、切断、終了を照合する。不一致なら [再生テスト](../apps/room-control/src/conformance.rs) で該当する操作と台帳を確認する。
 
 続いて [SDK の結合テスト](../tests/session.mjs) がローカルの Rust サーバーと一時的な etcd 1 台を起動する。SDK の WebSocket で応答を取り落としたり、送信を遅らせたりして、HTTPS の照会結果、WSS のメッセージ、etcd の最終状態を確認する。テストごとに管理資格と署名鍵をメモリ上で生成する。本番の鍵配布、クラスタの障害復旧、メディア転送はこの検査の対象外とする。
 

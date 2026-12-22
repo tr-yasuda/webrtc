@@ -35,7 +35,7 @@ test("Chrome joins and leaves from a registered app origin", { timeout: 30000 },
     }
     if (["/client.ts", "/socket.ts", "/proof.ts"].includes(req.url)) {
       res.setHeader("Content-Type", "text/javascript");
-      return res.end(stripTypeScriptTypes(readFileSync("sdk" + req.url, "utf8")));
+      return res.end(stripTypeScriptTypes(readFileSync("packages/javascript-sdk" + req.url, "utf8")));
     }
     if (req.url === "/grant" && req.headers.origin === url) {
       let bytes = "";

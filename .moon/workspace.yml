@@ -3,5 +3,7 @@ vcs:
   defaultBranch: main
 
 projects:
+  room-control: apps/room-control
+  javascript-sdk: packages/javascript-sdk
   spec: spec
   session: tests
