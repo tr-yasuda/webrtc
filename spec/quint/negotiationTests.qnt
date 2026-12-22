@@ -13,8 +13,15 @@ module negotiationTests {
     not(ok(Set(audio, audio.with("mid", 2)))), not(ok(Set(audio, video.with("mid", 1)))),
     not(ok(Set(audio, video.with("target", 6)))), not(ok(Set(video))),
     not(ok(Set(audio, video.with("kind", "application")))),
-    ok(Set({ ...audio, active: false, target: -1 })),
   })
+  run stopSectionTest = {
+    val stopped = { ...audio, active: false, target: -1 }
+    assert(all {
+      ok(Set(stopped)),
+      not(ok(Set(stopped.with("kind", "video")))),
+      not(ok(Set(stopped.with("target", audio.target)))),
+    })
+  }
   run serializeTest = assert(all {
     not(offerDue({ snapshot: true, stable: true, pending: true, dirty: true })),
     offerDue({ snapshot: true, stable: true, pending: false, dirty: true }),

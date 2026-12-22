@@ -12,14 +12,18 @@ module negotiation {
     bound.map(s => (s.publishing, s.target)).size() == bound.size(),
   }
   // target は公開 ID または経路 ID。割り当てのない場合は -1 とする。
-  pure def valid(s: Section, history: Set[Section], authorized: Set[(bool,int,str)]): bool =
-    if (not(s.active)) s.target == -1 and Set("audio", "video").contains(s.kind)
-    else all {
-      compatible(s), authorized.contains((s.publishing, s.target, s.kind)),
-      history.filter(old => old.mid == s.mid).forall(old =>
-        old.active and old.target == s.target and old.publishing == s.publishing
-          and old.kind == s.kind and s.codec),
+  pure def valid(s: Section, history: Set[Section], authorized: Set[(bool,int,str)]): bool = {
+    val previous = history.filter(old => old.mid == s.mid)
+    all {
+      previous.forall(old => old.kind == s.kind),
+      if (not(s.active)) s.target == -1 and Set("audio", "video").contains(s.kind)
+      else all {
+        compatible(s), authorized.contains((s.publishing, s.target, s.kind)),
+        previous.forall(old =>
+          old.active and old.target == s.target and old.publishing == s.publishing and s.codec),
+      },
     }
+  }
   pure def preflight(sections: Set[Section], history: Set[Section], authorized: Set[(bool,int,str)],
       bundle: bool, mux: bool, current: bool): bool = all {
     bundle, mux, current, unique(sections), sections.forall(s => valid(s, history, authorized)),
