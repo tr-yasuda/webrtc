@@ -101,6 +101,7 @@ impl Signer {
         }
         request.public_key.verifier()?;
         let iat = now() / 1000;
+        credential.require_valid_at(iat)?;
         let claims = Claims {
             iss: self.origin.clone(),
             aud: self.audience.clone(),

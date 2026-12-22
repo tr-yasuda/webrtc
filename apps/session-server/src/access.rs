@@ -37,17 +37,23 @@ pub fn authenticate<'a>(
         .ok_or(invalid)?;
     let bytes = B64.decode(secret).map_err(|_| invalid)?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
-    if bytes.len() != 32
-        || !bool::from(credential.digest.as_bytes().ct_eq(digest.as_bytes()))
-        || credential.expires <= now() / 1000
-    {
+    if bytes.len() != 32 || !bool::from(credential.digest.as_bytes().ct_eq(digest.as_bytes())) {
         return Err(invalid);
     }
+    credential.require_valid_at(now() / 1000)?;
     Ok(credential)
 }
 
 impl Credential {
+    pub fn require_valid_at(&self, seconds: u64) -> Result<(), Failure> {
+        if seconds >= self.expires {
+            return Err(Failure("UNAUTHENTICATED"));
+        }
+        Ok(())
+    }
+
     pub fn allow(&self, op: &str) -> Result<(), Failure> {
+        self.require_valid_at(now() / 1000)?;
         if !self.operations.iter().any(|s| s == op) {
             return Err(Failure("FORBIDDEN"));
         }
@@ -58,6 +64,22 @@ impl Credential {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grant_permission_ends_at_credential_expiry() {
+        let credential = Credential {
+            id: Uuid::new_v4(),
+            tenant: Uuid::new_v4(),
+            expires: now() / 1000,
+            digest: String::new(),
+            operations: vec!["grant".into()],
+        };
+        credential.require_valid_at(credential.expires - 1).unwrap();
+        assert!(matches!(
+            credential.allow("grant"),
+            Err(Failure("UNAUTHENTICATED"))
+        ));
+    }
 
     #[test]
     fn authentication_and_operation_permission_are_separate() {
