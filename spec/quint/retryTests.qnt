@@ -13,6 +13,9 @@ module retryTests {
   run errorTest = assert(all {
     decide("GRANT_EXPIRED", normal.with("newAttempt", true)) == "refreshAndRestart",
     decide("GRANT_REVOKED", normal) == "refresh",
+    decide("GRANT_REVOKED", normal.with("retryAfter", 500)) == "lookupOnly",
+    decide("GRANT_REVOKED", { ...normal, newAttempt: true, retryAfter: 0 }) == "lookupOnly",
+    decide("GRANT_REVOKED", { ...normal, ended: true, retryAfter: 500 }) == "end",
     decide("GRANT_REVOKED", { ...normal, leaving: true, retryAfter: 1 }) == "lookupOnly",
     decide("GRANT_REVOKED", normal.with("ended", true)) == "end",
     decide("MEMBER_ENDED", normal.with("leaving", true)) == "confirm",
