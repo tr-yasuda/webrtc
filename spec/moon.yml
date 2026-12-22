@@ -1,6 +1,6 @@
 tasks:
   install:
-    command: pnpm install --frozen-lockfile --ignore-scripts
+    command: pnpm install --recursive --frozen-lockfile --ignore-scripts
 
   types:
     command: pnpm exec tsc

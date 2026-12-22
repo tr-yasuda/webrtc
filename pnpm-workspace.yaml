@@ -1,0 +1,6 @@
+packages:
+  - spec
+  - packages/*
+minimumReleaseAgeStrict: true
+allowBuilds:
+  protobufjs: false

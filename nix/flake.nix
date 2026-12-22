@@ -24,6 +24,11 @@
               cargo
               rustfmt
               clippy
+              cargo-nextest
+              cargo-fuzz
+              etcd_3_6
+              protobuf
+              openssl
               moon
               lean4
               unzip

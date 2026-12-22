@@ -31,7 +31,10 @@ jobs:
         with:
           path: spec/.cache/.quint/veil
           # モデルと証明の変更は Quint が内容に基づいて判定する。
-          key: veil-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'spec/pnpm-lock.yaml') }}
+          key: veil-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'pnpm-lock.yaml') }}
 
       - name: Run specification checks in the Nix development shell
         run: nix develop path:./nix --command moon run spec:check
+
+      - name: Check protocol properties and run bounded fuzz tests
+        run: nix develop path:./nix --command moon run tests:check

@@ -4,3 +4,4 @@ vcs:
 
 projects:
   spec: spec
+  tests: tests
