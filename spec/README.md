@@ -1,20 +1,20 @@
-# SFU を使う通話の仕様
+# WebRTC PaaS の仕様
 
 参加者は、Wi-Fi が切れたり配信サーバーが交換されたりしても、同じ通話に戻れる。再接続のたびにルームへ入り直したり、視聴相手を選び直したりする必要はない。本人が止めた配信や、主催者が取り消した権限は復活させない。
 
 ## 仕様を変更する場所
 
-振る舞いは [Quint](quint)、通信する値の形は [JSON Schema](protocol/schema.json)、証明は [Lean](Sfu) と [Quint から生成した遷移に対する証明](proofs) で管理する。変更したら [moon run spec:check](verification.md) で検査する。
+振る舞いは [Quint](quint)、通信する値の形は [JSON Schema](protocol/schema.json)、証明は [Lean](Sfu) と [Quint から生成した遷移に対する証明](proofs) で管理する。変更したら [moon run spec:check](verification/formal.md) で検査する。
 
 | 対象 | 実行できる仕様 | インターフェースと実装上の注意 |
 |---|---|---|
-| Room と参加 | [管理 API](quint/management.qnt)、[入室と接続交代](quint/joinSession.qnt)、[入室の取消](quint/joinOutcome.qnt)、[公開と購読](quint/pubsub.qnt) | [REST と SDK](api.md) |
-| 認証 | [本人確認](quint/credential.qnt)、[鍵取得](quint/keyFetch.qnt)、[失効](quint/keys.qnt) | [鍵・トークン形式](auth.md) |
-| 復旧 | [再試行](quint/retry.qnt)、[復旧期限](quint/recoveryWindow.qnt)、[再接続](quint/reconnect.qnt)、[SDK の表示](quint/clientState.qnt) | [WSS](protocol/README.md)、[復旧の計測](connection.md) |
-| 配置と回収 | [配置](quint/placementPolicy.qnt)、[所有権](quint/ownership.qnt)、[送出停止](quint/egress.qnt) | [プロセス境界](runtime.md)、[永続化](control.md) |
-| 配信 | [ICE](quint/iceOrder.qnt)、[受信確認](quint/transport.qnt)、[帯域](quint/bandwidth.qnt)、[中継](quint/relayPacket.qnt) | [メディア形式](media.md)、[標準の要求](standards.md) |
+| Room と参加 | [管理 API](quint/management.qnt)、[入室と接続交代](quint/joinSession.qnt)、[入室の取消](quint/joinOutcome.qnt)、[公開と購読](quint/pubsub.qnt) | [REST と SDK](session/api.md) |
+| 認証 | [本人確認](quint/credential.qnt)、[鍵取得](quint/keyFetch.qnt)、[失効](quint/keys.qnt) | [鍵・トークン形式](session/auth.md) |
+| 復旧 | [再試行](quint/retry.qnt)、[復旧期限](quint/recoveryWindow.qnt)、[再接続](quint/reconnect.qnt)、[SDK の表示](quint/clientState.qnt) | [WSS](protocol/README.md)、[復旧の計測](session/connection.md) |
+| 配置と回収 | [配置](quint/placementPolicy.qnt)、[所有権](quint/ownership.qnt)、[送出停止](quint/egress.qnt) | [プロセス境界](architecture/runtime.md)、[永続化](architecture/control.md) |
+| 配信 | [ICE](quint/iceOrder.qnt)、[受信確認](quint/transport.qnt)、[帯域](quint/bandwidth.qnt)、[中継](quint/relayPacket.qnt) | [メディア形式](media/transport.md)、[標準の要求](media/standards.md) |
 
-[形式検査の範囲](verification.md) と [実装の受け入れ条件](acceptance.md) に、検証の前提と実機で確かめる項目を示す。
+[形式検査の範囲](verification/formal.md) と [実装の受け入れ条件](verification/acceptance.md) に、検証の前提と実機で確かめる項目を示す。
 
 ## 通話中に何が起きるか
 
@@ -43,4 +43,4 @@ Room の識別子に Tenant を含める。Member は参加ごとに識別する
 
 [接続の需要と枠の集計](quint/resources.qnt)、[並行移行](quint/migration.qnt)、[再生先の切替](quint/playback.qnt)、[退避完了](quint/evacuation.qnt) を個別に検査する。
 
-突然停止した場合は [接続・復旧の契約](connection.md) に従う。容量不足、障害の繰り返し、端末からの応答停止があるときに、無瞬断や一定時間内の交換完了は保証しない。
+突然停止した場合は [接続・復旧の契約](session/connection.md) に従う。容量不足、障害の繰り返し、端末からの応答停止があるときに、無瞬断や一定時間内の交換完了は保証しない。

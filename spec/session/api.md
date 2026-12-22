@@ -15,7 +15,7 @@ REST のリクエストは HTTPS の管理 API に送る。Tenant に限定し�
 
 `subject` はアプリの認証済みアカウントに対応する不透明な識別子とする。アプリサーバーが利用者の認証と Room への権限を判定し、`subject` と `permissions` を決める。`publicKey` は SDK が提供する公開 JWK で、秘密鍵は SDK が保持する。再接続時もアプリサーバーが現在のログインと Room への参加権限を確認し、認証したアカウントから subject を補う。ブラウザーの自己申告は使わない。PaaS が対象 Member の subject、鍵、権限、接続世代を照合する。短期許可の再発行で参加や容量の割当は増えない。
 
-REST 本文の型は [JSON Schema](protocol/schema.json) の `$defs` にある `CreateRoomRequest`、`Room`、`CreateGrantRequest`、`Grant`、`MemberStatus`、`TerminationPending`、`HttpError` を使う。HTTP エラーの本文は `{error:{code,retryAfterMs?}}` とする。`retryAfterMs` があるときはその時間が経過してから再送する。
+REST 本文の型は [JSON Schema](../protocol/schema.json) の `$defs` にある `CreateRoomRequest`、`Room`、`CreateGrantRequest`、`Grant`、`MemberStatus`、`TerminationPending`、`HttpError` を使う。HTTP エラーの本文は `{error:{code,retryAfterMs?}}` とする。`retryAfterMs` があるときはその時間が経過してから再送する。
 
 | HTTP | `code` と呼び出し側の処理 |
 |---|---|
@@ -32,7 +32,7 @@ REST 本文の型は [JSON Schema](protocol/schema.json) の `$defs` にある `
 
 ## SDK の入口
 
-[入室・入力トラック・購読・停止の判定](quint/clientCommands.qnt) と [再送時のテスト](quint/clientCommandsTests.qnt) を SDK の操作に対応させる。
+[入室・入力トラック・購読・停止の判定](../quint/clientCommands.qnt) と [再送時のテスト](../quint/clientCommandsTests.qnt) を SDK の操作に対応させる。
 
 アプリは `createClient({signalUrl,audience,getGrant})` に、PaaS 環境の WSS URL と audience、自分のアプリサーバーから許可をもらう非同期関数を渡す。SDK は許可の URL と設定した URL の一致を確認する。許可を取り直すときも同じ関数を使う。
 
@@ -86,7 +86,7 @@ interface RoomHandle {
 
 ## 受信と復旧を表示する
 
-[clientState](quint/clientState.qnt) が表示状態と通知先を決める。[joinOutcome](quint/joinOutcome.qnt) は入室の応答消失と取消の前後関係を扱う。`RoomState` は不変の値で、Room ごとに通知を直列化する。通知中の `getState()` はリスナーが受け取った状態を返す。
+[clientState](../quint/clientState.qnt) が表示状態と通知先を決める。[joinOutcome](../quint/joinOutcome.qnt) は入室の応答消失と取消の前後関係を扱う。`RoomState` は不変の値で、Room ごとに通知を直列化する。通知中の `getState()` はリスナーが受け取った状態を返す。
 
 | `RoomState` の項目 | 意味 |
 |---|---|
@@ -98,7 +98,7 @@ interface RoomHandle {
 
 `LocalPublicationState` は `{publicationId,kind,source}` に、`{status:"waiting",reason:"connecting"|"capacity"}`、`{status:"recovering"}`、`{status:"muted"}`、`{status:"sending"}`、`{status:"ending"}`、`{status:"failed",error:SfuError}` のいずれかを加えた型とする。`sending` は採用済みの接続で SFU が権限のある上流メディアを確認した状態とする。解除確定後は一覧から取り除く。非対応コーデックで失敗した公開や購読は、解除要求を確定し、アプリが失敗を確認できる状態を通知する。
 
-`SubscriptionState` は `{subscriptionId,publicationId,kind}` と次のどれかを持つ。`{status:"waiting",reason:"connecting"|"capacity"}`、`{status:"recovering"}`、`{status:"muted"}`、`{status:"paused",reason:"bandwidth"}`、`{status:"receiving",track:MediaStreamTrack}`、`{status:"ending"}`、`{status:"failed",error:SfuError}`。取得済みの `track` の差し替えは同じ `subscriptionId` の `receiving` として通知する。`track` を `receiving` にする条件は、採用された経路で [受信確認](media.md#移行で新しい受信経路を確認する) を終え、最新の許可と選択が受信を認めていること。
+`SubscriptionState` は `{subscriptionId,publicationId,kind}` と次のどれかを持つ。`{status:"waiting",reason:"connecting"|"capacity"}`、`{status:"recovering"}`、`{status:"muted"}`、`{status:"paused",reason:"bandwidth"}`、`{status:"receiving",track:MediaStreamTrack}`、`{status:"ending"}`、`{status:"failed",error:SfuError}`。取得済みの `track` の差し替えは同じ `subscriptionId` の `receiving` として通知する。`track` を `receiving` にする条件は、採用された経路で [受信確認](../media/transport.md#移行で新しい受信経路を確認する) を終え、最新の許可と選択が受信を認めていること。
 
 アプリは `subscriptionId` ごとに再生先を一つ保持する。`receiving` で受け取った `track` をその再生先に割り当て、同じ購読でトラックが変わったら置き換える。それ以外の状態または購読が消えたときは割当を外す。ブラウザーが音声の自動再生を拒否した場合は、アプリが利用者の操作で再生する。SDK の `receiving` はブラウザーの再生許可や利用者が実際に聞けたことを表さない。
 

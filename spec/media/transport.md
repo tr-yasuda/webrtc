@@ -6,7 +6,7 @@
 
 - メディアの需要が生じた Member に、一つの採用済み `RTCPeerConnection` を持つ。復旧・計画移行では、制御側が枠と `ConnectionId` を発行したときだけ、もう一つを準備できる。SDK は ConnectionId をキーに、ブラウザーのイベントとトラックを管理する。SFU は ConnectionId をキーに SDP・ICE・DTLS・RTP の状態を管理する。
 - SDK は `bundlePolicy: "max-bundle"`、`rtcpMuxPolicy: "require"`、制御側が示す `iceServers` で作成する。Unified Plan の一つの BUNDLE transport に音声と映像を載せる。製品の WSS JSON がアプリケーションデータを運ぶ。RTCDataChannel 用 m-section は製品の SDP では受け付けない。
-- SDK が最新の snapshot を反映し、[offer の直列化と binding の検査](quint/negotiation.qnt) に従って交渉する。未確定の間に届いた変更は次の offer にまとめる。v1 の復旧では ICE restart を行わず、新しい PC を作る。
+- SDK が最新の snapshot を反映し、[offer の直列化と binding の検査](../quint/negotiation.qnt) に従って交渉する。未確定の間に届いた変更は次の offer にまとめる。v1 の復旧では ICE restart を行わず、新しい PC を作る。
 - 公開は `addTransceiver(kind, {direction: "sendonly", ...})`、購読経路は `addTransceiver(kind, {direction: "recvonly"})` で準備する。生の送信元トラックは answer と送信許可の両方が得られるまで sender に取り付けない。受信トラックは `RTCTrackEvent.transceiver` の MID を使って購読経路に対応付ける。イベントの到着順、MediaStreamTrack の ID、SSRC のいずれも制御上の識別子として使わない。
 - SDK は `setLocalDescription(offer)` 後に確定した MID を用いて、`negotiation.offer` にその時点の全有効 m-section の binding を付ける。公開 binding は `{mid, publicationId}`、購読 binding は `{mid, subscriptionId, routeId}` とする。停止または未使用の m-section は binding を持たない。同じ接続の MID を別の公開、購読経路に使い回さない。停止した m-section の位置・MID とポート 0 の扱いは JSEP と BUNDLE に従う。
 - SFU は ConnectionId と negotiationId、制御側の現行 snapshot、m-section の MID・kind・direction・binding の一意性、両方向の共通コーデック、BUNDLE、RTCP multiplexing を検証する。未知・失効済みの公開や経路、異なる Tenant・Room・Member の binding、同じ公開を同一 PC 上で重複送信する binding を拒否する。BUNDLE のみの m-section に含まれるポート 0 は offer での拒否を意味しないため、JSEP/BUNDLE の解析結果で判定する。
@@ -15,10 +15,10 @@
 ## ICE と送信開始
 
 1. SDK と SFU は offer/answer を適用してから、その記述に対応するリモート candidate を ICE エージェントに渡す。先着した candidate は、認証済みの現行 ConnectionId、negotiationId、usernameFragment が確認できるものだけを上限付きで保留する。未知・終了済みの接続と以前の ICE 資格情報は破棄する。再交渉中も、資格情報が同じなら確立済みの ICE transport と candidate 集合を維持する。
-2. [ICE の順序制御](quint/iceOrder.qnt) を送信方向・接続・交渉・ufrag ごとに適用する。同じ ICE 世代の SDP に含まれる candidate は適用済み集合に含める。WSS の本文は [ice.candidate](protocol/README.md) を参照する。
+2. [ICE の順序制御](../quint/iceOrder.qnt) を送信方向・接続・交渉・ufrag ごとに適用する。同じ ICE 世代の SDP に含まれる candidate は適用済み集合に含める。WSS の本文は [ice.candidate](../protocol/README.md) を参照する。
 3. 空文字の `candidate` を BUNDLE transport の end-of-candidates として、その `sdpMid` と `usernameFragment` を付けて送る。ブラウザーの `icecandidate` における `candidate === null` は gathering の集約通知なので、WSS へ送らない。End-of-candidates または当該 checklist の nomination 後は、同じ ICE 世代の candidate を追加送信しない。WSS が切れていた間の未確定 candidate が必要なら、保存した同じメッセージを再送する。欠損が解消せず接続期限を過ぎた場合は候補を取り消す。
 4. ブラウザーと SFU が ICE と DTLS を確立し、SFU が受け取った DTLS 証明書と認証済み SDP の fingerprint を照合した後で、SRTP/SRTCP を扱う。SDK は当該 PC の `connectionState === "connected"` と最新の answer を適用済みであることを `connection.ready` で報告する。制御側は SFU 側の接続状態も確認する。ICE pair 選択、DTLS 接続、`track` 発火だけでは公開や再生の開始を記録しない。
-5. SDK は端末の最新の意図、制御側の権限、最新の binding に従い `replaceTrack` で送信元を取り付ける。SFU は採用済みまたは制御側が指定した対向準備経路のみを送出対象とする。回線が一時的に `disconnected` になる場合、SDK は [復旧の契約](connection.md) に従う。WSS の切断だけで SRTP が健全な PC を閉じない。
+5. SDK は端末の最新の意図、制御側の権限、最新の binding に従い `replaceTrack` で送信元を取り付ける。SFU は採用済みまたは制御側が指定した対向準備経路のみを送出対象とする。回線が一時的に `disconnected` になる場合、SDK は [復旧の契約](../session/connection.md) に従う。WSS の切断だけで SRTP が健全な PC を閉じない。
 
 ブラウザーに UDP 到達性があるときは直接 ICE を試し、UDP が通らないときは TURN over TCP/TLS でも同じ公開・購読を提供する。TURN 資格情報は接続許可のトークンと分け、安全なシグナリングで配布する。TURN の認証と割当の期限により、許可が切れた資格情報で新規割当を作れない。資格情報、SDP、candidate の生値は運用ログと利用者向け診断から除く。
 
@@ -39,8 +39,8 @@ Room 内の各トラック種別は共通の転送形式を用いる。v1 の製
 - SFU は上流で SRTP/SRTCP を終端し、下流の接続で保護し直す。上流の transport、MID、RID、SSRC、拡張 ID、PT を対応表で解決し、購読経路の PT、SSRC、MID、拡張 ID、シーケンス番号と RTP timestamp へ変換する。PT と拡張 ID は接続・方向ごとの SDP で決定する。下流に上流の transport-wide sequence number を渡さない。媒体の秘密性はブラウザーと SFU の接続ごとに保護する。
 - 各購読経路が送出する映像は一層とする。層変更時、SFU は候補層のデコーダーを開始できるキーフレームが揃うまで旧層を継続する。緊急時は旧層を止めて新層のキーフレームを要求する。切替時に下流の SSRC、RTP sequence の連続性と timestamp の再生順を保ち、VP8 payload header の PictureID と TL0PICIDX が存在する場合は連続するよう付け替える。32/16 bit カウンターの折返しは RFC の順序で扱う。上流の CNAME と Sender Report に対応した A/V 時間を保ち、独立した公開元同士には同期を要求しない。各公開元の CNAME は送信先 PC ごとに生成した短命の CNAME へ対応付け、同一公開元の音声・映像は下流で同じ CNAME を使う。
 - SFU は下流の RR、NACK、PLI、FIR、輻輳フィードバックをその下流の SSRC と接続で処理する。再送は期限内の送出履歴を使い、合意した RTX PT と RTX SSRC の対応で行う。別購読者の再送系列、古い route、解除後のパケットを共有しない。キャッシュミスでデコードの再開に必要なら上流に PLI を送り、同一ソースの同時要求を集約する。SR、RR、SDES、BYE はライブラリの各 RTP セッションで処理し、上流 RTCP パケットを下流へそのままコピーしない。
-- 下流ごとに帯域推定と送信キューを持つ。[bandwidth](quint/bandwidth.qnt) が CCFB、TWCC、RR から一つを選ぶ。CCFB（`a=rtcp-fb:* ack ccfb`）と TWCC には `rtc-interceptor` の `Gcc` と `CongestionControlInterceptor` を使う。RFC 8083 circuit breaker が発動したら送出を止めて制御側に通知する。TMMBR や SDP の受信帯域制限を上限に反映する。
-- 音声と RTCP・RTX の予算を引き、画面共有、カメラの順で [映像の層を選ぶ](quint/bandwidth.qnt)。同種は SubscriptionId 順とし、実送信率は直前 1 秒で測る。映像は未送出のフレーム単位で裁定し、参照フレームが欠落したら次のデコード可能な出発点を待つ。RTCP の制御用送信に常に余地を残す。
+- 下流ごとに帯域推定と送信キューを持つ。[bandwidth](../quint/bandwidth.qnt) が CCFB、TWCC、RR から一つを選ぶ。CCFB（`a=rtcp-fb:* ack ccfb`）と TWCC には `rtc-interceptor` の `Gcc` と `CongestionControlInterceptor` を使う。RFC 8083 circuit breaker が発動したら送出を止めて制御側に通知する。TMMBR や SDP の受信帯域制限を上限に反映する。
+- 音声と RTCP・RTX の予算を引き、画面共有、カメラの順で [映像の層を選ぶ](../quint/bandwidth.qnt)。同種は SubscriptionId 順とし、実送信率は直前 1 秒で測る。映像は未送出のフレーム単位で裁定し、参照フレームが欠落したら次のデコード可能な出発点を待つ。RTCP の制御用送信に常に余地を残す。
 - SFU 間の同一 Publication の中継は宛先 SFU ごとに共有する。宛先に必要な層の集合を送る。購読者の設定変更で、宛先に必要な層がなくなったらその層を止める。最後の購読が消えたら経路を解放する。中継の容量不足はブラウザー下流の帯域推定と別に扱い、下位の層を選ぶか映像を止める。再送、RTCP、移行の準備経路で使う帯域も容量の判定に含める。
 
 ## SFU 間の中継
@@ -64,7 +64,7 @@ Room 内の各トラック種別は共通の転送形式を用いる。v1 の製
 
 DATAGRAM の先頭 36 byte は順に `version:u8=1`、`relayId:16 bytes`（UUID の標準バイト順）、`epoch:u64`、`serial:u64`、`layerIndex:u8`、`fragmentIndex:u8`、`fragmentCount:u8`。整数は network byte order とする。後続は SRTP 認証を終えた元の RTP パケットの bytes。上流の RTX は元の系列に戻してから扱う。RTP パケットごとに serial を 0 から振り、同じ接続の epoch 内で再利用しない。元の RTP パケットは最大 4096 byte。QUIC が示す DATAGRAM 上限から 36 byte を引いた範囲で分割し、1～8 片の範囲で `fragmentIndex` を 0 から順に振る。分割できないパケットは破棄して記録する。
 
-宛先は [分割と再組立て](quint/relayPacket.qnt) に従って片をまとめ、各 layer の SSRC・PT を `open` と照合する。完了した serial を受信範囲内で記録し、期限切れの片を破棄する。DATAGRAM は再送せず、映像のデコード再開に必要な場合だけキーフレームを要求する。中継単位の輻輳を QUIC で制御する。
+宛先は [分割と再組立て](../quint/relayPacket.qnt) に従って片をまとめ、各 layer の SSRC・PT を `open` と照合する。完了した serial を受信範囲内で記録し、期限切れの片を破棄する。DATAGRAM は再送せず、映像のデコード再開に必要な場合だけキーフレームを要求する。中継単位の輻輳を QUIC で制御する。
 
 停止の対象となる中継では、送出直前の検査に失敗した時点で未送信の QUIC DATAGRAM を破棄する。該当データを transport 内部から個別に除けない場合は、I/O への受渡しを止めて中継の QUIC 接続を閉じ、当該 epoch を再利用しない。中継上の `closed` が配送できなければ、停止後に管理側への応答で確認を返す。宛先も旧 epoch のデータや閉鎖済み購読を送出しない。最大長の RTP 分割、fragment の欠落・遅着、再接続後の旧 epoch の到着、最後の購読の解除と中継の回収を試験する。
 
@@ -81,11 +81,11 @@ DATAGRAM の先頭 36 byte は順に `version:u8=1`、`relayId:16 bytes`（UUID 
 ## ミュート、解除、再生の状態
 
 - SDK はアプリ所有の入力から専用のトラックを clone して sender に取り付ける。SDK は本人がミュートした時点で自ら所有する全 clone を無効にし、稼働中・準備中の全 sender で `replaceTrack(null)` を行う。無効化中にブラウザーが生成しうる無音・黒画面と、実際の収録データの送出を区別する。遅れて成功した `replaceTrack` や offer に対しても、最新の意図が許可しなければ収録トラックを付けない。
-- 購読解除または退出を選んだときは、SDK が対象の受信トラックを即時無効化して、古い通知が出力を戻さないようにする。SFU は ingress、queue 追加、ネットワーク送出、SFU 間中継、再送のすべてで、現在の公開・購読・両端接続世代・lease を確認する。古い試験経路も同じ条件で遮断する。Rust adapter は、再送とペーサーを含む出力を I/O 層に渡すまで binding の所有情報を保持する。パケットをソケットへ渡す直前に許可と期限を再検査し、書き込みの再試行でも評価し直す。TCP の部分書き込みの後で送出許可を失った場合は、残りのバイトを送らず当該 TCP 接続を閉じる。制御側は [停止 ACK と期限による代替の条件](control.md) を全送出元で満たしてから成功を返す。切替だけで終了した経路にも同じ送出時検査を行う。[接続と復旧の契約](connection.md)
+- 購読解除または退出を選んだときは、SDK が対象の受信トラックを即時無効化して、古い通知が出力を戻さないようにする。SFU は ingress、queue 追加、ネットワーク送出、SFU 間中継、再送のすべてで、現在の公開・購読・両端接続世代・lease を確認する。古い試験経路も同じ条件で遮断する。Rust adapter は、再送とペーサーを含む出力を I/O 層に渡すまで binding の所有情報を保持する。パケットをソケットへ渡す直前に許可と期限を再検査し、書き込みの再試行でも評価し直す。TCP の部分書き込みの後で送出許可を失った場合は、残りのバイトを送らず当該 TCP 接続を閉じる。制御側は [停止 ACK と期限による代替の条件](../architecture/control.md) を全送出元で満たしてから成功を返す。切替だけで終了した経路にも同じ送出時検査を行う。[接続と復旧の契約](../session/connection.md)
 - SDK はトラック単位で、購読設定済み、媒体待ち、受信確認済み、送信元ミュート、帯域による一時停止を区別する。経路の `mediaStatus: "flowing"` は SFU が送出していることを表す。SDK は当該受信を観測してから受信確認済みとする。受信確認後でも `HTMLMediaElement.play()` が自動再生制限で拒否されたら、アプリから利用者の操作で再生を再試行できるようにする。再生の測定は受信の測定と分け、映像は表示コールバック、音声はメディア要素の再生状態と音声サンプルの進行を記録する。端末のスピーカーから音が出たかは、試験端末で音声素材の再生を確認する。
 
 ## 初回接続と旧経路を失ったときの採用
 
-初回と旧経路喪失時には本人の接続を先に採用できる。[transport.adopt](quint/transport.qnt) と [初回接続のテスト](quint/transportTests.qnt) に切替条件を示す。両端が同時に移る場合は、各候補と相手の現接続の組を準備し、片方を採用したらもう片方から新しい現接続への経路を再確認する。
+初回と旧経路喪失時には本人の接続を先に採用できる。[transport.adopt](../quint/transport.qnt) と [初回接続のテスト](../quint/transportTests.qnt) に切替条件を示す。両端が同時に移る場合は、各候補と相手の現接続の組を準備し、片方を採用したらもう片方から新しい現接続への経路を再確認する。
 
-SDK は採用後も受信統計を確認してから `receiving` を通知する。ミュート、帯域停止、公開元の未接続、再認証中を除いて送出可能になった時点から [missingTrack](quint/transport.qnt) の経過時間を測る。受信できない購読の失敗は他の通話に波及させない。
+SDK は採用後も受信統計を確認してから `receiving` を通知する。ミュート、帯域停止、公開元の未接続、再認証中を除いて送出可能になった時点から [missingTrack](../quint/transport.qnt) の経過時間を測る。受信できない購読の失敗は他の通話に波及させない。

@@ -1,5 +1,5 @@
 {
-  "name": "sfu-spec",
+  "name": "webrtc-spec",
   "private": true,
   "type": "module",
   "devDependencies": {

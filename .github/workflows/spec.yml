@@ -1,4 +1,4 @@
-name: SFU specifications
+name: WebRTC CI
 
 on:
   pull_request:
@@ -36,5 +36,5 @@ jobs:
       - name: Run specification checks in the Nix development shell
         run: nix develop path:./nix --command moon run spec:check
 
-      - name: Check protocol properties and run bounded fuzz tests
+      - name: Check the session server, JavaScript SDK and protocol properties
         run: nix develop path:./nix --command moon run tests:check

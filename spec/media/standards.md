@@ -1,6 +1,6 @@
 # WebRTC 標準と相互運用の受け入れ条件
 
-製品の対象は、Web ブラウザーと Rust SFU 間の音声・映像である。[メディア契約](media.md)が使う SDP、ICE、DTLS-SRTP、RTP、RTCP の wire format と状態機械には、以下の RFC の MUST、MUST NOT を適用する。本文の表は実装担当と観測点を定める。各 RFC の正誤表、更新 RFC、参照先の条件もライブラリの採用時に照合する。製品固有の ID、認可、再送と移行は WSS JSON の契約で定義する。
+製品の対象は、Web ブラウザーと Rust SFU 間の音声・映像である。[メディア契約](transport.md)が使う SDP、ICE、DTLS-SRTP、RTP、RTCP の wire format と状態機械には、以下の RFC の MUST、MUST NOT を適用する。本文の表は実装担当と観測点を定める。各 RFC の正誤表、更新 RFC、参照先の条件もライブラリの採用時に照合する。製品固有の ID、認可、再送と移行は WSS JSON の契約で定義する。
 
 ブラウザー側の WebRTC endpoint はブラウザー実装を使う。Rust 側は音声・映像を中継する WebRTC-compatible RTP middlebox として扱う。製品の接続には Opus と VP8 を使い、各ブラウザーの組み込み WebRTC endpoint が備えるべきコーデックや data channel の能力とは区別する。実装の適合性を、汎用 WebRTC non-browser の適合性として表示するには、SCTP/I-DATA/DCEP、G.711 と CN/DTMF、H.264 などを含む適用要件を別途満たす必要がある。[WebRTC の適用範囲](https://www.rfc-editor.org/rfc/rfc8825.html#section-2.2)、[WebRTC の RTP 中継](https://www.rfc-editor.org/rfc/rfc7667.html#section-3.7)、[WebRTC transports](https://www.rfc-editor.org/rfc/rfc8835.html#section-3.5)
 

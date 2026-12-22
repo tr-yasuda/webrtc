@@ -1,6 +1,6 @@
 # tr-yasuda/webrtc
 
-[SFU の形式仕様](spec/README.md)では、公開・購読とサーバーの交換を Lean 4 と Quint で検証します。
+[WebRTC PaaS の仕様](spec/README.md)では、ルームへの参加と退出、メディアの公開と購読、SFU の切り替えを扱います。
 
 ## 開発環境
 
@@ -17,7 +17,7 @@ nix develop path:./nix
 moon run spec:check
 ```
 
-[moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification.md) に個別のコマンドをまとめています。
+[moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification/formal.md) に個別のコマンドをまとめています。
 
 このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。

@@ -1,4 +1,4 @@
-name = "sfu"
+name = "webrtc-spec"
 defaultTargets = ["Sfu"]
 
 [[lean_lib]]
