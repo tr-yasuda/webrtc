@@ -1,0 +1,28 @@
+[
+  {
+    "name": "challenge",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.challenge",
+      "body": {
+        "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "audience": "sfu-example"
+      }
+    }
+  },
+  {
+    "name": "client-cannot-send-server-envelope",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "event",
+      "op": "session.challenge",
+      "body": {
+        "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "audience": "sfu-example"
+      }
+    }
+  }
+]

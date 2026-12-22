@@ -1,0 +1,61 @@
+[
+  {
+    "name": "offer-envelope-only",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "op": "negotiation.offer",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n",
+        "bindings": [
+          {
+            "mid": "0",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "routeId": "00000000-0000-4000-8000-000000000014"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "answer-envelope-only",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "negotiation.offer",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "status": "ok",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n"
+      }
+    }
+  },
+  {
+    "name": "route-binding-missing-id",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000035",
+      "op": "negotiation.offer",
+      "body": {
+        "connectionId": "00000000-0000-4000-8000-000000000008",
+        "negotiationId": "00000000-0000-4000-8000-000000000012",
+        "sdp": "v=0\r\n",
+        "bindings": [
+          {
+            "mid": "0",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006"
+          }
+        ]
+      }
+    }
+  }
+]

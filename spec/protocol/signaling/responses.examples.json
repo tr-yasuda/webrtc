@@ -1,0 +1,13 @@
+[
+  {
+    "name": "unsupported-op",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "op": "room.leave",
+      "body": {}
+    }
+  }
+]

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ErrorCode": {
+      "enum": [
+        "AUTH_UNAVAILABLE",
+        "BAD_REQUEST",
+        "CAPACITY_EXHAUSTED",
+        "CANDIDATE_CONFLICT",
+        "CONNECTION_EXPIRED",
+        "FORBIDDEN",
+        "GRANT_EXPIRED",
+        "GRANT_INVALID",
+        "GRANT_REVOKED",
+        "IDEMPOTENCY_CONFLICT",
+        "INTERNAL_UNAVAILABLE",
+        "INVALID_ICE_CANDIDATE",
+        "INVALID_NEGOTIATION",
+        "MEMBER_ENDED",
+        "NOT_FOUND",
+        "PROOF_INVALID",
+        "RESOURCE_LIMIT",
+        "SELF_SUBSCRIBE",
+        "STALE_GENERATION",
+        "STALE_ROUTE",
+        "UNAUTHENTICATED",
+        "UNSUPPORTED_MEDIA"
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "retryAfterMs": {"type": "integer", "minimum": 0, "maximum": 30000}
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "name": "resume",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000033",
+      "op": "session.resume",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 1
+      }
+    }
+  },
+  {
+    "name": "credential-in-unknown-field",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000033",
+      "op": "session.resume",
+      "body": {
+        "token": "toy.header.signature",
+        "proof": "toy.header.signature",
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "generation": 1,
+        "apiKey": "example-placeholder"
+      }
+    }
+  }
+]

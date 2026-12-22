@@ -1,0 +1,47 @@
+[
+  {
+    "name": "screen-share",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "op": "publication.publish",
+      "body": {
+        "source": "screen",
+        "kind": "video",
+        "muted": false
+      }
+    }
+  },
+  {
+    "name": "screen-share-response",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "publication.publish",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "status": "ok",
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000050"
+      },
+      "revision": 13
+    }
+  },
+  {
+    "name": "invalid-publication-source",
+    "schema": "ClientMessage",
+    "valid": false,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000032",
+      "op": "publication.publish",
+      "body": {
+        "source": "screen",
+        "kind": "audio",
+        "muted": false
+      }
+    }
+  }
+]

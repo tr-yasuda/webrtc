@@ -1,0 +1,17 @@
+[
+  {
+    "name": "create-room-body",
+    "schema": "CreateRoomRequest",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "name": "room-created",
+    "schema": "Room",
+    "valid": true,
+    "value": {
+      "tenantId": "00000000-0000-4000-8000-000000000001",
+      "roomId": "00000000-0000-4000-8000-000000000002"
+    }
+  }
+]

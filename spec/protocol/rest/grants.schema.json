@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CreateGrantRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["purpose", "subject", "permissions", "publicKey"],
+          "properties": {
+            "purpose": {"const": "join"},
+            "subject": {"type": "string", "minLength": 1, "maxLength": 128},
+            "permissions": {"$ref": "../shared/credentials.schema.json#/$defs/Permissions"},
+            "publicKey": {"$ref": "../shared/credentials.schema.json#/$defs/PublicKey"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["purpose", "subject", "memberId", "generation", "publicKey"],
+          "properties": {
+            "purpose": {"const": "resume"},
+            "subject": {"type": "string", "minLength": 1, "maxLength": 128},
+            "memberId": {"$ref": "../shared/identifiers.schema.json#/$defs/MemberId"},
+            "generation": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+            "publicKey": {"$ref": "../shared/credentials.schema.json#/$defs/PublicKey"},
+            "attemptId": {"$ref": "../shared/identifiers.schema.json#/$defs/AttemptId"}
+          }
+        }
+      ]
+    },
+    "Grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "expiresAt", "signalUrl"],
+      "properties": {
+        "token": {"$ref": "../shared/credentials.schema.json#/$defs/GrantToken"},
+        "expiresAt": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+        "signalUrl": {"type": "string", "pattern": "^wss://", "maxLength": 2048}
+      }
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "OfferBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mid", "publicationId"],
+          "properties": {
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mid", "subscriptionId", "routeId"],
+          "properties": {
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64},
+            "subscriptionId": {"$ref": "../shared/identifiers.schema.json#/$defs/SubscriptionId"},
+            "routeId": {"$ref": "../shared/identifiers.schema.json#/$defs/RouteId"}
+          }
+        }
+      ]
+    },
+    "NegotiationOfferRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "negotiation.offer"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId", "sdp", "bindings"],
+          "properties": {
+            "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "../shared/identifiers.schema.json#/$defs/NegotiationId"},
+            "sdp": {"type": "string", "minLength": 1, "maxLength": 1048576},
+            "bindings": {"type": "array", "items": {"$ref": "#/$defs/OfferBinding"}, "minItems": 0, "maxItems": 256}
+          }
+        }
+      }
+    },
+    "NegotiationOfferResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "negotiation.offer"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId", "sdp"],
+          "properties": {
+            "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "../shared/identifiers.schema.json#/$defs/NegotiationId"},
+            "sdp": {"type": "string", "minLength": 1, "maxLength": 1048576}
+          }
+        }
+      }
+    }
+  }
+}

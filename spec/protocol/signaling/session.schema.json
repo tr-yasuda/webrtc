@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "SessionSyncRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.sync"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionReadyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.ready"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    },
+    "SessionSyncResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.sync"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "snapshot.schema.json#/$defs/Snapshot"}
+      }
+    },
+    "SessionReadyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.ready"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    }
+  }
+}

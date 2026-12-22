@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ConnectionRecoverRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.recover"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attemptId", "baseGeneration"],
+          "properties": {"attemptId": {"$ref": "../shared/identifiers.schema.json#/$defs/AttemptId"}, "baseGeneration": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}}
+        }
+      }
+    },
+    "ConnectionFailedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.failed"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "reason"],
+          "properties": {
+            "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+            "reason": {"enum": ["iceFailed", "dtlsFailed", "negotiationFailed", "localSetupFailed"]}
+          }
+        }
+      }
+    },
+    "ConnectionReadyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "connection.ready"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId", "negotiationId"],
+          "properties": {
+            "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "../shared/identifiers.schema.json#/$defs/NegotiationId"}
+          }
+        }
+      }
+    },
+    "ConnectionRecoverResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.recover"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attemptId", "connectionId"],
+          "properties": {"attemptId": {"$ref": "../shared/identifiers.schema.json#/$defs/AttemptId"}, "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "ConnectionFailedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.failed"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["connectionId"],
+          "properties": {"connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "ConnectionReadyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "connection.ready"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    }
+  }
+}

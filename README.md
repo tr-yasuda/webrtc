@@ -1,13 +1,23 @@
 # tr-yasuda/webrtc
 
+[SFU の形式仕様](spec/README.md)では、公開・購読とサーバーの交換を Lean 4 と Quint で検証します。
+
 ## 開発環境
 
 x86_64 Linux または Apple Silicon 搭載の Mac で、`nix-command` と `flakes` を有効にした Nix を使います。
-リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy、moon が使えます。
+リポジトリのルートで次のコマンドを実行すると、Node.js 26、pnpm、Rust、Cargo、rustfmt、Clippy、moon、Lean 4 が使えます。
 
 ```sh
 nix develop path:./nix
 ```
+
+開発シェルに入ったら、リポジトリのルートで [CI](.github/workflows/spec.yml) と同じ検査を実行できます。
+
+```sh
+moon run spec:check
+```
+
+[moon](spec/moon.yml) が依存関係をインストールします。変更中に短時間で確認したい場合は `moon run spec:test` で状態探索と証明を省けます。[検査手順](spec/verification.md) に個別のコマンドをまとめています。
 
 このリポジトリは Git の SHA-256 形式を使っています。Nix 2.34.9 で
 `nix develop ./nix` を実行すると `unknown object format 'sha256'` で失敗します。
@@ -42,20 +52,3 @@ nix flake check --all-systems path:./nix
 ```
 
 開発シェルに入り直し、各ツールのバージョンと動作を確認してから `nix/flake.lock` をコミットします。
-
-## moon でタスクを管理する
-
-moon でタスクの実行順序とキャッシュを管理します。開発シェルでリポジトリのルートから
-次のコマンドを実行すると、登録済みのプロジェクトとタスクを確認できます。
-
-```sh
-moon query projects
-moon query tasks
-```
-
-最初のプロジェクトとタスクを追加するまでは、結果がそれぞれ `"projects": []` と `"tasks": {}` なら正常です。
-
-[共通設定](.moon/tasks/all.yml)では、タスクのキャッシュを無効にしています。
-同じ入力から同じ結果を再現できるタスクには、結果に影響するファイルや環境変数を `inputs` に、
-復元する生成物があれば `outputs` に指定し、`options.cache: true` を設定します。
-ネットワークや外部サービスの状態に依存するタスクでは、キャッシュを無効のままにします。

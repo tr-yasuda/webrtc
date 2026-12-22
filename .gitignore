@@ -164,3 +164,7 @@ vite.config.ts.timestamp-*
 
 # Rust
 target/
+
+# Quint and Lean
+/spec/_apalache-out/
+/spec/.lake/

@@ -1,0 +1,218 @@
+[
+  {
+    "name": "first-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 1,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 0,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "publications": [],
+        "subscriptions": [],
+        "placement": "idle",
+        "connections": [],
+        "routes": []
+      }
+    }
+  },
+  {
+    "name": "recovery-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 14,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 1,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "publications": [
+          {
+            "publicationId": "00000000-0000-4000-8000-000000000005",
+            "memberId": "00000000-0000-4000-8000-000000000004",
+            "kind": "video",
+            "source": "camera",
+            "muted": false,
+            "mediaStatus": "flowing"
+          }
+        ],
+        "subscriptions": [
+          {
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publicationId": "00000000-0000-4000-8000-000000000005"
+          }
+        ],
+        "placement": "active",
+        "connections": [
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000007",
+            "generation": 1,
+            "attemptId": "00000000-0000-4000-8000-000000000011",
+            "phase": "active",
+            "purpose": "initial"
+          },
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000008",
+            "generation": 2,
+            "attemptId": "00000000-0000-4000-8000-000000000010",
+            "phase": "preparing",
+            "purpose": "recovery",
+            "expiresAt": 1800000030,
+            "iceServers": []
+          }
+        ],
+        "routes": [
+          {
+            "routeId": "00000000-0000-4000-8000-000000000013",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000007",
+            "phase": "active",
+            "mediaStatus": "flowing"
+          },
+          {
+            "routeId": "00000000-0000-4000-8000-000000000014",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000008",
+            "phase": "preparing",
+            "mediaStatus": "waiting"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "leave-snapshot",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 17,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "ended",
+          "generation": 2,
+          "reason": "left"
+        },
+        "permissions": {
+          "publish": false,
+          "subscribe": false
+        },
+        "members": [],
+        "publications": [],
+        "subscriptions": [],
+        "placement": "idle",
+        "connections": [],
+        "routes": []
+      }
+    }
+  },
+  {
+    "name": "precision-loss-revision",
+    "schema": "ServerMessage",
+    "valid": false,
+    "value": {
+      "type": "event",
+      "op": "session.snapshot",
+      "body": {
+        "revision": 9007199254740992,
+        "self": {
+          "memberId": "00000000-0000-4000-8000-000000000003",
+          "status": "active",
+          "generation": 1,
+          "resumeUntil": null
+        },
+        "permissions": {
+          "publish": true,
+          "subscribe": true
+        },
+        "members": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "publications": [
+          {
+            "publicationId": "00000000-0000-4000-8000-000000000005",
+            "memberId": "00000000-0000-4000-8000-000000000004",
+            "kind": "video",
+            "source": "camera",
+            "muted": false,
+            "mediaStatus": "flowing"
+          }
+        ],
+        "subscriptions": [
+          {
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publicationId": "00000000-0000-4000-8000-000000000005"
+          }
+        ],
+        "placement": "active",
+        "connections": [
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000007",
+            "generation": 1,
+            "attemptId": "00000000-0000-4000-8000-000000000011",
+            "phase": "active",
+            "purpose": "initial"
+          },
+          {
+            "connectionId": "00000000-0000-4000-8000-000000000008",
+            "generation": 2,
+            "attemptId": "00000000-0000-4000-8000-000000000010",
+            "phase": "preparing",
+            "purpose": "recovery",
+            "expiresAt": 1800000030,
+            "iceServers": []
+          }
+        ],
+        "routes": [
+          {
+            "routeId": "00000000-0000-4000-8000-000000000013",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000007",
+            "phase": "active",
+            "mediaStatus": "flowing"
+          },
+          {
+            "routeId": "00000000-0000-4000-8000-000000000014",
+            "subscriptionId": "00000000-0000-4000-8000-000000000006",
+            "publisherConnectionId": "00000000-0000-4000-8000-000000000009",
+            "subscriberConnectionId": "00000000-0000-4000-8000-000000000008",
+            "phase": "preparing",
+            "mediaStatus": "waiting"
+          }
+        ]
+      }
+    }
+  }
+]

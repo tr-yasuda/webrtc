@@ -1,0 +1,37 @@
+name: SFU specifications
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out history for moon
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Cache the Lean toolchain and Veil workspace
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: spec/.cache/.quint/veil
+          # モデルと証明の変更は Quint が内容に基づいて判定する。
+          key: veil-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('nix/flake.lock', 'spec/pnpm-lock.yaml') }}
+
+      - name: Run specification checks in the Nix development shell
+        run: nix develop path:./nix --command moon run spec:check

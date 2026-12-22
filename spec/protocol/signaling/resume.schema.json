@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "SessionResumeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "session.resume"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["token", "proof", "memberId", "generation"],
+          "properties": {
+            "token": {"$ref": "../shared/credentials.schema.json#/$defs/GrantToken"},
+            "proof": {"$ref": "../shared/credentials.schema.json#/$defs/GrantToken"},
+            "memberId": {"$ref": "../shared/identifiers.schema.json#/$defs/MemberId"},
+            "generation": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"},
+            "attemptId": {"$ref": "../shared/identifiers.schema.json#/$defs/AttemptId"}
+          }
+        }
+      }
+    },
+    "SessionResumeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "session.resume"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"$ref": "authentication.schema.json#/$defs/AuthSession"}
+      }
+    }
+  }
+}

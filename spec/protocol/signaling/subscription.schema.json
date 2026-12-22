@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "SubscriptionSubscribeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.subscribe"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["publicationId"],
+          "properties": {"publicationId": {"$ref": "../shared/identifiers.schema.json#/$defs/PublicationId"}}
+        }
+      }
+    },
+    "SubscriptionUnsubscribeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.unsubscribe"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "../shared/identifiers.schema.json#/$defs/SubscriptionId"}}
+        }
+      }
+    },
+    "SubscriptionReceivedRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "body"],
+      "properties": {
+        "type": {"const": "request"},
+        "op": {"const": "subscription.received"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId", "routeId", "connectionId", "negotiationId", "mid"],
+          "properties": {
+            "subscriptionId": {"$ref": "../shared/identifiers.schema.json#/$defs/SubscriptionId"},
+            "routeId": {"$ref": "../shared/identifiers.schema.json#/$defs/RouteId"},
+            "connectionId": {"$ref": "../shared/identifiers.schema.json#/$defs/ConnectionId"},
+            "negotiationId": {"$ref": "../shared/identifiers.schema.json#/$defs/NegotiationId"},
+            "mid": {"type": "string", "minLength": 1, "maxLength": 64}
+          }
+        }
+      }
+    },
+    "SubscriptionSubscribeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.subscribe"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "../shared/identifiers.schema.json#/$defs/SubscriptionId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "SubscriptionUnsubscribeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body", "revision"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.unsubscribe"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["subscriptionId"],
+          "properties": {"subscriptionId": {"$ref": "../shared/identifiers.schema.json#/$defs/SubscriptionId"}}
+        },
+        "revision": {"$ref": "../shared/identifiers.schema.json#/$defs/Counter"}
+      }
+    },
+    "SubscriptionReceivedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "op", "requestId", "status", "body"],
+      "properties": {
+        "type": {"const": "response"},
+        "op": {"const": "subscription.received"},
+        "requestId": {"$ref": "../shared/identifiers.schema.json#/$defs/RequestId"},
+        "status": {"const": "ok"},
+        "body": {"type": "object", "additionalProperties": false, "required": [], "properties": {}}
+      }
+    }
+  }
+}

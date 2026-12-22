@@ -1,0 +1,6 @@
+name = "sfu"
+defaultTargets = ["Sfu"]
+
+[[lean_lib]]
+name = "Sfu"
+leanOptions = { warningAsError = true }

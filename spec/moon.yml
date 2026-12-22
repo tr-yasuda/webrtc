@@ -1,0 +1,41 @@
+tasks:
+  install:
+    command: pnpm install --frozen-lockfile --ignore-scripts
+
+  types:
+    command: pnpm exec tsc
+    deps: [install]
+
+  protocol:
+    command: bash scripts/protocol.sh
+    deps: [types]
+
+  scenarios:
+    deps: [install]
+    script: |
+      set -e
+      for suite in quint/*Tests.qnt; do
+        pnpm exec quint test "$suite" --backend=typescript --max-samples=1
+      done
+
+  lean:
+    command: lake build
+
+  test:
+    command: noop
+    deps: [protocol, scenarios, lean]
+
+  models:
+    command: bash scripts/models.sh
+    deps: [install]
+
+  proofs:
+    command: bash scripts/proofs.sh
+    deps: [install]
+
+  check:
+    command: noop
+    deps: [test, models, proofs]
+    options:
+      # models と proofs は同じ Lean 作業領域に書き込むため、並行実行しない。
+      runDepsInParallel: false

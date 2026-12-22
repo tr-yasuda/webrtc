@@ -1,0 +1,61 @@
+[
+  {
+    "name": "leave",
+    "schema": "ClientMessage",
+    "valid": true,
+    "value": {
+      "type": "request",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "op": "session.leave",
+      "body": {}
+    }
+  },
+  {
+    "name": "leave-pending",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "pending",
+      "retryAfterMs": 500
+    }
+  },
+  {
+    "name": "leave-confirmed",
+    "schema": "ServerMessage",
+    "valid": true,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "status": "ended",
+        "generation": 2,
+        "reason": "left"
+      },
+      "revision": 17
+    }
+  },
+  {
+    "name": "leave-cannot-succeed-while-ending",
+    "schema": "ServerMessage",
+    "valid": false,
+    "value": {
+      "type": "response",
+      "op": "session.leave",
+      "requestId": "00000000-0000-4000-8000-000000000037",
+      "status": "ok",
+      "body": {
+        "memberId": "00000000-0000-4000-8000-000000000003",
+        "status": "ending",
+        "generation": 2,
+        "reason": "left"
+      },
+      "revision": 17
+    }
+  }
+]

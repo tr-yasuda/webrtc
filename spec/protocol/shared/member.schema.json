@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "EndReason": {"enum": ["left", "revoked", "recoveryExpired"]},
+    "EndedMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["memberId", "status", "generation", "reason"],
+      "properties": {
+        "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+        "status": {"const": "ended"},
+        "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+        "reason": {"$ref": "#/$defs/EndReason"}
+      }
+    },
+    "MemberStatus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "resumeUntil"],
+          "properties": {
+            "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+            "status": {"const": "active"},
+            "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "resumeUntil": {"oneOf": [{"$ref": "identifiers.schema.json#/$defs/Counter"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "resumeUntil"],
+          "properties": {
+            "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+            "status": {"const": "reauthorizing"},
+            "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "resumeUntil": {"oneOf": [{"$ref": "identifiers.schema.json#/$defs/Counter"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memberId", "status", "generation", "reason"],
+          "properties": {
+            "memberId": {"$ref": "identifiers.schema.json#/$defs/MemberId"},
+            "status": {"const": "ending"},
+            "generation": {"$ref": "identifiers.schema.json#/$defs/Counter"},
+            "reason": {"$ref": "#/$defs/EndReason"}
+          }
+        },
+        {"$ref": "#/$defs/EndedMember"}
+      ]
+    }
+  }
+}
