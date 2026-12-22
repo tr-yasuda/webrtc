@@ -49,7 +49,9 @@ export function createClient(options: Options): Client {
         return this.join(roomId, { signal });
       }
       const attempt = new JoinAttempt(options, roomId);
-      const clear = () => rooms.delete(roomId);
+      const clear = () => {
+        if (rooms.get(roomId) === pending) rooms.delete(roomId);
+      };
       const pending = attempt
         .connect({ signal })
         .then(async (session) => {

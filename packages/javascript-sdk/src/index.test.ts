@@ -1,3 +1,5 @@
+import { JoinAttempt } from "./join.js";
+import { Room } from "./room.js";
 import { test, expect, vi } from "vitest";
 import * as fc from "fast-check";
 import { createClient, SfuError } from "./index.js";
@@ -87,5 +89,47 @@ test("canceling before transmission interrupts the retry delay", async () => {
     expect(getGrant).toHaveBeenCalledTimes(1);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+test("cleanup of a canceled join preserves a newer join for the same room", async () => {
+  const client = createClient({ signalUrl, audience: "test", getGrant: vi.fn() });
+  const id = crypto.randomUUID();
+  const controller = new AbortController();
+  const channel = {
+    send: vi.fn(),
+    close: vi.fn(),
+    onSnapshot: vi.fn(),
+    onDisconnect: vi.fn(),
+    receive: vi.fn().mockResolvedValue({
+      status: "ok",
+      body: { memberId: "me", status: "ended", reason: "left" },
+    }),
+  };
+  const session = { channel, memberId: "me", members: ["me"], revision: 1 };
+  const connect = vi
+    .spyOn(JoinAttempt.prototype, "connect")
+    .mockResolvedValue(session)
+    .mockImplementationOnce(async () => {
+      controller.abort();
+      return session;
+    });
+  let newer!: ReturnType<typeof client.join>;
+  const leave = Room.prototype.leave;
+  const leaving = vi.spyOn(Room.prototype, "leave").mockImplementationOnce(async function (
+    this: Room,
+  ) {
+    await leave.call(this);
+    newer = client.join(id);
+  });
+  try {
+    await expect(client.join(id, { signal: controller.signal })).rejects.toMatchObject({
+      code: "ABORTED",
+    });
+    expect(await client.join(id)).toBe(await newer);
+    expect(connect).toHaveBeenCalledTimes(2);
+  } finally {
+    leaving.mockRestore();
+    connect.mockRestore();
   }
 });
