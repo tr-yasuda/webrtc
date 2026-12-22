@@ -23,10 +23,11 @@ moon run spec:check
 
 ## Quint の遷移を Lean で証明する
 
-[Quint と Lean の連携](https://quint.sh/posts/quint-and-lean)を使い、対象の Quint ファイルから初期状態と遷移を読み込む。次の五つは Lean 側で遷移を書き直さず、到達可能な状態について帰納法で証明する。
+[Quint と Lean の連携](https://quint.sh/posts/quint-and-lean)を使い、対象の Quint ファイルから初期状態と遷移を読み込む。次の六つは Lean 側で遷移を書き直さず、到達可能な状態について帰納法で証明する。
 
 | 顧客にとっての意味 | モデルと証明 |
 |---|---|
+| 同じ入室要求で参加者を二重に作らず、取消確定後は作らない | [joinSession](quint/joinSession.qnt) の `uniqueMember` を [JoinSession.lean](proofs/JoinSession.lean) で証明する。 |
 | 自分の公開を誤って自分に配信しない | [sfu](quint/sfu.qnt) の `noLoopback` を [Loopback.lean](proofs/Loopback.lean) で証明する。 |
 | 参加終了の確定後に現接続も復旧候補も有効なまま残らない | [reconnect](quint/reconnect.qnt) の `departed` を [Departure.lean](proofs/Departure.lean) で証明する。物理的な枠の回収は別に検査する。 |
 | ミュート・端末での退出・権限失効後にマイク送信が再開しない | [reconnect](quint/reconnect.qnt) の `microphone` を [Microphone.lean](proofs/Microphone.lean) で証明する。利用者が明示的に再びマイクを有効にする操作はこのモデルに含めない。 |
@@ -41,6 +42,7 @@ Linux x86_64、Lean 4.35.0、Quint 0.35.0 で固定シナリオと境界テス�
 |---|---:|---|
 | [recoveryWindow](quint/recoveryWindow.qnt) | 372 | 3 種の障害と 8 通りの時刻への進行を組み合わせ、猶予と候補の失効を検査する。 |
 | [joinOutcome](quint/joinOutcome.qnt) | 22 | 1 つの参加要求に対する取消、分断、遅着、送出停止と終了通知を検査する。 |
+| [joinSession](quint/joinSession.qnt) | 15 | 認証済みの同一要求、WSS 2 本、公開前の参加を扱う。再送と退出が可能な状態が続けばそれぞれ実行されると仮定し、最終的に操作できる接続が残らないことを検査する。 |
 | [sfu](quint/sfu.qnt) | 64,793 | 1 Room、公開者 1 人、購読者 2 人、公開 1 本、SFU 2 台、接続枠 3 と 2。[並行移行](quint/migration.qnt)、最後の枠の競合、新経路の受信確認、旧経路の回収、[中継の共有](quint/resources.qnt)を検査する。 |
 | [evacuation](quint/evacuation.qnt) | 176 | 3 人の配置 7 通りを配信中・ミュート中で検査する。SFU 2 を停止しても公開と購読を維持できるかを調べる。 |
 | [replay](quint/replay.qnt) | 664 | 参加者 1 人と購読 1 件について、版 0 から 5 の範囲で、遅延した通知を繰り返し配送する。 |

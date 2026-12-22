@@ -3,20 +3,16 @@ tasks:
     command: pnpm install --recursive --frozen-lockfile --ignore-scripts
 
   types:
-    command: pnpm exec tsc
+    command: pnpm run types
     deps: [install]
 
   protocol:
-    command: bash scripts/protocol.sh
+    command: pnpm run protocol
     deps: [types]
 
   scenarios:
+    command: pnpm run scenarios
     deps: [install]
-    script: |
-      set -e
-      for suite in quint/*Tests.qnt; do
-        pnpm exec quint test "$suite" --backend=typescript --max-samples=1
-      done
 
   lean:
     command: lake build
@@ -26,11 +22,11 @@ tasks:
     deps: [protocol, scenarios, lean]
 
   models:
-    command: bash scripts/models.sh
+    command: pnpm run models
     deps: [install]
 
   proofs:
-    command: bash scripts/proofs.sh
+    command: pnpm run proofs
     deps: [install]
 
   check:

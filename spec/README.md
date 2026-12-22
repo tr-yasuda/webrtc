@@ -8,7 +8,7 @@
 
 | 対象 | 実行できる仕様 | インターフェースと実装上の注意 |
 |---|---|---|
-| Room と参加 | [管理 API](quint/management.qnt)、[入室の取消](quint/joinOutcome.qnt)、[公開と購読](quint/pubsub.qnt) | [REST と SDK](api.md) |
+| Room と参加 | [管理 API](quint/management.qnt)、[入室と接続交代](quint/joinSession.qnt)、[入室の取消](quint/joinOutcome.qnt)、[公開と購読](quint/pubsub.qnt) | [REST と SDK](api.md) |
 | 認証 | [本人確認](quint/credential.qnt)、[鍵取得](quint/keyFetch.qnt)、[失効](quint/keys.qnt) | [鍵・トークン形式](auth.md) |
 | 復旧 | [再試行](quint/retry.qnt)、[復旧期限](quint/recoveryWindow.qnt)、[再接続](quint/reconnect.qnt)、[SDK の表示](quint/clientState.qnt) | [WSS](protocol/README.md)、[復旧の計測](connection.md) |
 | 配置と回収 | [配置](quint/placementPolicy.qnt)、[所有権](quint/ownership.qnt)、[送出停止](quint/egress.qnt) | [プロセス境界](runtime.md)、[永続化](control.md) |

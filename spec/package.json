@@ -7,5 +7,13 @@
     "@types/node": "^26.6.12",
     "ajv": "^8.20.0",
     "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "types": "tsc",
+    "scenarios": "bash scripts/scenarios.sh",
+    "protocol": "bash scripts/protocol.sh",
+    "models": "bash scripts/models.sh",
+    "proofs": "bash scripts/proofs.sh",
+    "join-traces": "bash scripts/join-traces.sh"
   }
 }

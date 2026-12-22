@@ -5,7 +5,7 @@ export QUINT_HOME="$PWD/.cache/.quint"
 verify() {
   local model=$1
   shift
-  pnpm exec quint verify "quint/$model.qnt" --backend=veil "$@"
+  quint verify "quint/$model.qnt" --backend=veil "$@"
 }
 
 verify sfu
@@ -16,6 +16,7 @@ verify authority
 verify signaling
 verify recoveryWindow
 verify joinOutcome
+verify joinSession --temporal=canExit
 verify playback
 verify egress
 verify keys
